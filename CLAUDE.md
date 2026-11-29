@@ -5,6 +5,21 @@ Music/video player whose point is **surround sound over HDMI as a compressed bit
 The macOS app (SwiftUI + C engine, CoreAudio) is complete. README.md has the user-facing
 docs; this file is the context for continuing development.
 
+## Loudness (ISO 226) replaces tone (2026-11-29, 1.5.0)
+- `Sources/PlayerCore/pc_loudness.c/.h` (same code as Surround Bridge's `core/pc_loudness.*`): 29-band
+  peaking-biquad cascade fitted to ISO 226. `loud_apply()` runs at the top of `deliver()` in engine.c, on the
+  finished output of every decoded path (PCM float, AC3 fltp, DTS s32); passthrough has no stage. `PCLoud`
+  is created at open (not passthrough), reset in `audio_reset` (seek), settings via `pc_player_set_loudness`
+  (under `upmix_lock` + `loud_gen`). Off or listen = ref: bit-exact. The `tone_*` code in engine.c is gone;
+  `PCUpmix.bass_db/treble_db` stay in the struct (zeroed in `upmix_settings`) so Native.cs and pc_upmix.* match.
+- Apps: Windows `PlayerModel.Upmix.cs` (`Loud*` props, `PushLoudness`), `SettingsDialog.cs` (Loudness section),
+  `Settings.cs` (`loud*` keys); Mac `Loudness.swift`, `PlayerModel.loudness`, `SettingsView.toneSection`.
+  Test: regress "Loudness" sections; `pcdump --loudness listen=50,ref=83`.
+- **Unverified:** WinUI and SwiftUI changes written without a Windows/Mac build. Core built with gcc against
+  FFmpeg 6.1 + a compat shim; regress.sh passes except "upmix latency" (50050 vs 50048), which also fails on the
+  unmodified code with that FFmpeg. The manual's tone screenshot is stale.
+- Older "Tone" notes below are history.
+
 ## Status and next step (updated 2026-11-17)
 - **macOS: done.** Apple Silicon, Intel and universal builds; see the sections below.
 - **Next: Windows 11 port.** The engine was restructured for it: portable core +

@@ -1,9 +1,9 @@
 // Stereo upmix to 5.1 (port of the Mac app's Upmix.swift): presets, the user's settings
 // (settings.json "upmix*" keys, same names as the Mac's UserDefaults) and pushing them to the
 // engine (pc_upmix.c does the work). Sliders apply live; on/off and "include video" reopen.
-// Tone (bass + treble boost) travels in the same engine struct but isn't part of the upmix: it
-// applies to everything that's decoded (upmixed, native multichannel, stereo), and not to tracks
-// passed through as Dolby Digital / DTS.
+// The ISO 226 loudness filter (replaced the bass/treble tone in 1.5.0; the old struct fields stay,
+// always 0) is its own engine call below. It applies to everything that's decoded (upmixed, native
+// multichannel, stereo), and not to tracks passed through as Dolby Digital / DTS.
 using System;
 
 namespace SurroundPlayer;
@@ -54,17 +54,36 @@ public sealed partial class PlayerModel
     public double UpmixRearDelayMs { get => _settings.upmixRearDelayMs; set => SetUpmixValue(() => _settings.upmixRearDelayMs = value, _settings.upmixRearDelayMs != value); }
     public int UpmixRearHighcutHz { get => _settings.upmixRearHighcutHz; set => SetUpmixValue(() => _settings.upmixRearHighcutHz = value, _settings.upmixRearHighcutHz != value); }
 
-    // tone: kept out of the presets, so changing it leaves the mode alone; applies live
-    public double BassDb { get => _settings.upmixBassDb; set => SetTone(() => _settings.upmixBassDb = value, _settings.upmixBassDb != value); }
-    public double TrebleDb { get => _settings.upmixTrebleDb; set => SetTone(() => _settings.upmixTrebleDb = value, _settings.upmixTrebleDb != value); }
+    // ISO 226 loudness: kept out of the presets and applies live, to everything decoded
+    public bool LoudEnabled { get => _settings.loudEnabled; set => SetLoud(() => _settings.loudEnabled = value, _settings.loudEnabled != value); }
+    public double LoudListenDb { get => _settings.loudListenDb; set => SetLoud(() => _settings.loudListenDb = (int)Math.Round(value), _settings.loudListenDb != (int)Math.Round(value)); }
+    public double LoudRefDb { get => _settings.loudRefDb; set => SetLoud(() => _settings.loudRefDb = (int)Math.Round(value), _settings.loudRefDb != (int)Math.Round(value)); }
+    public double LoudStrengthPct { get => _settings.loudStrengthPct; set => SetLoud(() => _settings.loudStrengthPct = (int)Math.Round(value), _settings.loudStrengthPct != (int)Math.Round(value)); }
+    public double LoudLimitDb { get => _settings.loudLimitDb; set => SetLoud(() => _settings.loudLimitDb = (int)Math.Round(value), _settings.loudLimitDb != (int)Math.Round(value)); }
+    public bool LoudExtrapolate { get => _settings.loudExtrapolate; set => SetLoud(() => _settings.loudExtrapolate = value, _settings.loudExtrapolate != value); }
+    public bool LoudKeepLevel { get => _settings.loudKeepLevel; set => SetLoud(() => _settings.loudKeepLevel = value, _settings.loudKeepLevel != value); }
 
-    private void SetTone(Action assign, bool changed)
+    private void SetLoud(Action assign, bool changed)
     {
         if (!changed) return;
         assign();
         _settings.Save();
-        PushUpmix();
-        Raise(nameof(UpmixSettings));
+        PushLoudness();
+    }
+
+    private void PushLoudness()
+    {
+        var l = new Native.PCLoudness
+        {
+            enabled = _settings.loudEnabled ? 1 : 0,
+            listen_db = _settings.loudListenDb,
+            ref_db = _settings.loudRefDb,
+            strength_pct = _settings.loudStrengthPct,
+            limit_db = _settings.loudLimitDb,
+            extrapolate = _settings.loudExtrapolate ? 1 : 0,
+            keep_level = _settings.loudKeepLevel ? 1 : 0,
+        };
+        Native.pc_player_set_loudness(_player, ref l);
     }
 
     /// Moving a setting turns a preset into Custom (the Mac does the same).
@@ -101,10 +120,10 @@ public sealed partial class PlayerModel
             lfe_db = (float)_settings.upmixLfeDb,
             crossover_hz = _settings.upmixCrossoverHz,
             lfe_move = _settings.upmixLfeMove ? 1 : 0,
-            bass_db = (float)_settings.upmixBassDb,
+            bass_db = 0,
             rear_delay_ms = (float)_settings.upmixRearDelayMs,
             rear_highcut_hz = _settings.upmixRearHighcutHz,
-            treble_db = (float)_settings.upmixTrebleDb,
+            treble_db = 0,
         };
         Native.pc_player_set_upmix(_player, ref u);
     }

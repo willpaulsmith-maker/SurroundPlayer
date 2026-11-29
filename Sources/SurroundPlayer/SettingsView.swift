@@ -157,22 +157,40 @@ struct SettingsView: View {
         } header: { Text("Stereo Upmix") }
     }
 
-    /// Tone: bass and treble boost for everything decoded (not part of the upmix presets).
+    /// ISO 226 loudness compensation for everything decoded (not part of the upmix presets).
     private var toneSection: some View {
         Section {
-            slider("Bass boost (100 Hz)", up(\.bassDb, custom: false), 0...12, step: 0.5) {
-                $0 < 0.25 ? "Off" : String(format: "+%.1f dB", $0)
-            }
-            slider("Treble boost (6 kHz)", up(\.trebleDb, custom: false), 0...12, step: 0.5) {
-                $0 < 0.25 ? "Off" : String(format: "+%.1f dB", $0)
-            }
+            Toggle("Loudness compensation (ISO 226)", isOn: loudFlag(\.enabled))
+            slider("Listening level", loudInt(\.listenDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }
+                .disabled(!model.loudness.enabled)
+            slider("Reference level", loudInt(\.refDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }
+                .disabled(!model.loudness.enabled)
+            slider("Strength", loudInt(\.strengthPct), 0...100, step: 1) { "\(Int($0))%" }
+                .disabled(!model.loudness.enabled)
+            slider("Max boost / cut", loudInt(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }
+                .disabled(!model.loudness.enabled)
+            Toggle("Keep overall level (peaks are soft-limited)", isOn: loudFlag(\.keepLevel))
+                .disabled(!model.loudness.enabled)
+            Toggle("Extend beyond the standard's range (20-90 phon)", isOn: loudFlag(\.extrapolate))
+                .disabled(!model.loudness.enabled)
             note("""
-            Turn both up for listening at low volume: quiet sound loses bass first, and treble too, to the ear \
-            (the Fletcher-Munson curves). Works on everything the player decodes: stereo, upmixed stereo and \
-            native 5.1/7.1, whatever the output. Tracks passed through untouched as Dolby Digital or DTS can't be \
-            changed; turn pass-through off to apply it to them too. Changes apply while playing.
+            Quiet sound loses bass first, and treble to a lesser extent, to the ear (the ISO 226 equal-loudness \
+            contours). Set the listening level to roughly how loud it is at your ears and the reference level to \
+            the level the material was balanced at (about 83 dB for cinema; lower for much music); the filter puts \
+            back what the ear is missing. Listening = reference does nothing. Works on everything the player \
+            decodes: stereo, upmixed stereo and native 5.1/7.1, whatever the output. Tracks passed through \
+            untouched as Dolby Digital or DTS can't be changed; turn pass-through off to apply it to them too. \
+            Changes apply while playing.
             """)
-        } header: { Text("Tone") }
+        } header: { Text("Loudness") }
+    }
+
+    private func loudInt(_ kp: WritableKeyPath<LoudnessSettings, Int>) -> Binding<Double> {
+        Binding(get: { Double(model.loudness[keyPath: kp]) }, set: { model.loudness[keyPath: kp] = Int($0.rounded()) })
+    }
+
+    private func loudFlag(_ kp: WritableKeyPath<LoudnessSettings, Bool>) -> Binding<Bool> {
+        Binding(get: { model.loudness[keyPath: kp] }, set: { model.loudness[keyPath: kp] = $0 })
     }
 
     /// A setting's binding; moving it turns a preset into Custom.

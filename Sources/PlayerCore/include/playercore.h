@@ -191,16 +191,30 @@ typedef struct {
     float lfe_db;           // subwoofer (LFE) level, -40..+6 dB; -40 = no LFE
     int crossover_hz;       // 40..250: bass below this goes to the LFE channel
     int lfe_move;           // 0: copy bass to LFE (mains keep it), 1: move it (small speakers)
-    float bass_db;          // 0..12 dB low-shelf bass boost (100 Hz); see treble_db
+    float bass_db;          // unused since 1.5.0 (kept so the struct layout stays; forced to 0)
     float rear_delay_ms;    // 0..30: rears slightly late keeps sounds anchored at the front
     int rear_highcut_hz;    // 0 = off, else 2000..20000: rolls treble off the rears
-    float treble_db;        // 0..12 dB high-shelf treble boost (6 kHz); with bass_db, a loudness
-                            // curve for low volume. Tone (bass_db + treble_db) also applies to
-                            // audio that isn't upmixed: native multichannel and stereo, whenever
-                            // it's decoded (not passthrough), live, with the upmix on or off.
+    float treble_db;        // unused since 1.5.0 (kept so the struct layout stays; forced to 0)
 } PCUpmix;
 
 PC_API void pc_player_set_upmix(PCPlayer *p, const PCUpmix *u);
+
+// ISO 226 loudness compensation (replaces the old bass/treble tone controls). Quiet sound loses
+// bass, and treble to a lesser extent, to the ear; given roughly how loud you listen and the
+// level the material was balanced at, the filter puts back what the ear is missing. Runs on every
+// decoded path (upmix, native multichannel, stereo; PCM and AC3/DTS), just before the output;
+// pass-through is untouched. Live and ramped; off, or listen = ref, is a bit-exact bypass.
+typedef struct {
+    int enabled;        // 0 = off (bit-exact bypass)
+    int listen_db;      // 10..120 dB SPL: how loud it is at your ears
+    int ref_db;         // 10..120 dB SPL: the level at which no correction is needed (83 = cinema)
+    int strength_pct;   // 0..100: scales the whole correction
+    int limit_db;       // 3..30: largest boost or cut at any frequency
+    int extrapolate;    // evaluate the formula outside the standard's 20..90 phon range
+    int keep_level;     // 1: no headroom cut (peaks are soft-limited), 0: volume lowered by the largest boost
+} PCLoudness;
+
+PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
 
 // Gapless playback. Tell the player which file comes after the open one (NULL: none); call it
 // after each open and after each PC_EVENT_NEXT. When the current file ends, the next one's audio

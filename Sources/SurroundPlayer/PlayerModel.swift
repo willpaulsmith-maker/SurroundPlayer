@@ -135,6 +135,15 @@ final class PlayerModel: ObservableObject {
     @Published var upmix = UpmixSettings.load(.standard) {
         didSet { if upmix != oldValue { upmixChanged(from: oldValue) } }
     }
+    /// ISO 226 loudness compensation (Loudness.swift; replaced the bass/treble tone). Applies live.
+    @Published var loudness = LoudnessSettings.load(.standard) {
+        didSet {
+            guard loudness != oldValue else { return }
+            loudness.save(.standard)
+            var l = loudness.engine
+            pc_player_set_loudness(player, &l)
+        }
+    }
     /// The open file is being upmixed right now (stereo source, surround output, upmix on).
     @Published var upmixActive = false
     /// "" follow the file's default track, "off", "*" any, else a 2-letter language code.
@@ -308,6 +317,8 @@ final class PlayerModel: ObservableObject {
         }, ctx)
         var up = upmix.engine
         pc_player_set_upmix(player, &up)
+        var loud = loudness.engine
+        pc_player_set_loudness(player, &loud)
         refreshDevices()
         watchDevices()
         syncVideoSink()

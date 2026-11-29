@@ -84,6 +84,27 @@ static int watch_devices(double seconds) {
     return 0;
 }
 
+// --loudness listen=40,ref=83,strength=100,limit=15,extrap=1,keep=1 (setting any key turns it on)
+static void parse_loudness(const char *spec, PCLoudness *l) {
+    char buf[512];
+    snprintf(buf, sizeof(buf), "%s", spec);
+    l->enabled = 1;
+    for (char *kv = strtok(buf, ","); kv; kv = strtok(NULL, ",")) {
+        char *eq = strchr(kv, '=');
+        if (!eq) continue;
+        *eq = 0;
+        int v = (int)atof(eq + 1);
+        if (!strcmp(kv, "listen")) l->listen_db = v;
+        else if (!strcmp(kv, "ref")) l->ref_db = v;
+        else if (!strcmp(kv, "strength")) l->strength_pct = v;
+        else if (!strcmp(kv, "limit")) l->limit_db = v;
+        else if (!strcmp(kv, "extrap")) l->extrapolate = v;
+        else if (!strcmp(kv, "keep")) l->keep_level = v;
+        else if (!strcmp(kv, "on")) l->enabled = v;
+        else fprintf(stderr, "unknown loudness key %s\n", kv);
+    }
+}
+
 int main(int argc, char **argv) {
     if (argc >= 2 && !strcmp(argv[1], "devices")) return list_devices();
     if (argc >= 2 && !strcmp(argv[1], "watch"))
@@ -92,8 +113,9 @@ int main(int argc, char **argv) {
     if (argc < 3) {
         fprintf(stderr, "usage: pcdump <media> <out> [--pcm] [--dts] [--stereo] [--mc-pcm] [--track N]\n"
                         "         [--upmix] [--upmix-set k=v,...]  (stereo upmix; keys: surround center width lfe\n"
-                        "          xover move bass treble delay highcut video, see PCUpmix in playercore.h; bass and treble\n"
-                        "          also apply with the upmix off: --no-upmix)\n"
+                        "          xover move delay highcut video, see PCUpmix in playercore.h; --no-upmix keeps the\n"
+                        "          values with the upmix off)\n"
+                        "         [--loudness listen=N,ref=N,strength=N,limit=N,extrap=0|1,keep=0|1] [--loud-toggle-ms N]\n"
                         "       pcdump devices\n"
                         "       pcdump watch [--seconds N]\n"
                         "       pcdump play <media> [--device UID] [--pcm] [--dts] [--stereo] [--mc-pcm] [--track N] [--seconds N] [--debug]\n"
@@ -121,7 +143,9 @@ int main(int argc, char **argv) {
     const char *sub_file = NULL;
     const char *then_media = NULL;   // gapless: continue into this file
     int no_upmix = 0;                // --no-upmix: the --upmix-set values (tone) with the upmix off
-    int tone_toggle_ms = 0;          // test: switch bass/treble between the set values and flat this often
+    int loud_toggle_ms = 0;          // test: switch the loudness filter on and off this often
+    PCLoudness loud = { .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
+                        .extrapolate = 1, .keep_level = 1 };
     for (int i = 3; i < argc; i++) {
         if (!strcmp(argv[i], "--pcm")) cfg.bitstream_enabled = 0;
         else if (!strcmp(argv[i], "--dts")) cfg.bitstream_codec = PC_CODEC_DTS;
@@ -136,7 +160,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--then") && i + 1 < argc) then_media = argv[++i];
         else if (!strcmp(argv[i], "--upmix")) up.enabled = 1;
         else if (!strcmp(argv[i], "--no-upmix")) no_upmix = 1;
-        else if (!strcmp(argv[i], "--tone-toggle-ms") && i + 1 < argc) tone_toggle_ms = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--loud-toggle-ms") && i + 1 < argc) loud_toggle_ms = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--loudness") && i + 1 < argc) parse_loudness(argv[++i], &loud);
         else if (!strcmp(argv[i], "--upmix-set") && i + 1 < argc) {
             up.enabled = 1;
             char buf[512];
@@ -152,8 +177,6 @@ int main(int argc, char **argv) {
                 else if (!strcmp(kv, "lfe")) up.lfe_db = (float)v;
                 else if (!strcmp(kv, "xover")) up.crossover_hz = (int)v;
                 else if (!strcmp(kv, "move")) up.lfe_move = (int)v;
-                else if (!strcmp(kv, "bass")) up.bass_db = (float)v;
-                else if (!strcmp(kv, "treble")) up.treble_db = (float)v;
                 else if (!strcmp(kv, "delay")) up.rear_delay_ms = (float)v;
                 else if (!strcmp(kv, "highcut")) up.rear_highcut_hz = (int)v;
                 else if (!strcmp(kv, "video")) up.include_video = (int)v;
@@ -166,6 +189,7 @@ int main(int argc, char **argv) {
     PCPlayer *p = pc_player_create();
     pc_player_set_callbacks(p, on_frame, on_event, &frames);
     pc_player_set_upmix(p, &up);
+    pc_player_set_loudness(p, &loud);
     char err[512];
     if (pc_player_open(p, media, &cfg, 0, err, sizeof(err)) != 0) { fprintf(stderr, "open failed: %s\n", err); return 2; }
     if (then_media) pc_player_set_next(p, then_media);
@@ -202,19 +226,18 @@ int main(int argc, char **argv) {
     int64_t start = pc_now_ns(), next_report = start + 1000000000LL;
     int is_open = 1;
     double resume_at = 0;
-    PCUpmix tone_on = up;
-    int tone_flat = 0, toggles = 0;
-    int64_t next_toggle = start + (int64_t)tone_toggle_ms * 1000000;
+    int loud_off = 0, toggles = 0;
+    int64_t next_toggle = start + (int64_t)loud_toggle_ms * 1000000;
     while (!atomic_load(&done)) {
-        pc_sleep_us(tone_toggle_ms > 0 && tone_toggle_ms < 20 ? tone_toggle_ms * 1000 : 20000);
+        pc_sleep_us(loud_toggle_ms > 0 && loud_toggle_ms < 20 ? loud_toggle_ms * 1000 : 20000);
         int64_t now = pc_now_ns();
-        if (tone_toggle_ms > 0 && now >= next_toggle) {
-            tone_flat = !tone_flat;
-            PCUpmix u = tone_on;
-            if (tone_flat) u.bass_db = u.treble_db = 0;
-            pc_player_set_upmix(p, &u);
+        if (loud_toggle_ms > 0 && now >= next_toggle) {
+            loud_off = !loud_off;
+            PCLoudness l = loud;
+            if (loud_off) l.enabled = 0;
+            pc_player_set_loudness(p, &l);
             toggles++;
-            next_toggle = now + (int64_t)tone_toggle_ms * 1000000;
+            next_toggle = now + (int64_t)loud_toggle_ms * 1000000;
         }
         if (atomic_exchange(&next_started, 0)) {
             PCInfo ni;
@@ -270,7 +293,7 @@ int main(int argc, char **argv) {
     if (!is_open) { pc_player_destroy(p); return 3; }
     pc_player_get_info(p, &info);
     printf("video: %s, frames: %d\n", info.video, frames);
-    if (tone_toggle_ms > 0) printf("tone toggles: %d\n", toggles);
+    if (loud_toggle_ms > 0) printf("loudness toggles: %d\n", toggles);
     pc_player_close(p);
     pc_player_destroy(p);
     return 0;

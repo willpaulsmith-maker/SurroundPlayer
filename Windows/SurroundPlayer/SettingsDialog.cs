@@ -169,6 +169,7 @@ public sealed class SettingsDialog : ContentDialog
         _latency.Value = _m.AvOffsetMs;
         _latencyText.Text = $"{(int)_m.AvOffsetMs} ms";
         LoadUpmix();
+        LoadLoudness();
         _loading = false;
     }
 
@@ -225,23 +226,71 @@ public sealed class SettingsDialog : ContentDialog
         _upmixHighcut.SelectionChanged += (_, _) => { if (!_loading && _upmixHighcut.SelectedIndex >= 0) { _m.UpmixRearHighcutHz = Highcuts[_upmixHighcut.SelectedIndex]; LoadUpmixMode(); } };
     }
 
-    // ------------------------------------------------------------------ tone
+    // ------------------------------------------------------------------ loudness (ISO 226)
 
-    private readonly StackPanel _tone = new() { Spacing = 10 };
+    private readonly StackPanel _loud = new() { Spacing = 10 };
+    private readonly CheckBox _loudOn = new() { Content = "Loudness compensation (ISO 226)" };
+    private readonly CheckBox _loudExtrap = new() { Content = "Extrapolate beyond the standard's 20-90 phon range" };
+    private readonly CheckBox _loudKeep = new() { Content = "Keep level (soft-limit peaks instead of lowering the volume)" };
+    private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
+
+    private void AddLoudSlider(string title, double min, double max, double step, Func<double> get, Action<double> set,
+                               Func<double, string> format)
+    {
+        var slider = new Slider { Header = title, Minimum = min, Maximum = max, StepFrequency = step, IsThumbToolTipEnabled = false };
+        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(slider);
+        Grid.SetColumn(label, 1);
+        row.Children.Add(label);
+        _loud.Children.Add(row);
+        _loudSliders.Add((slider, label, get, format));
+        slider.ValueChanged += (_, e) =>
+        {
+            label.Text = format(e.NewValue);
+            if (_loading) return;
+            set(e.NewValue);
+        };
+    }
 
     private void BuildTone(StackPanel panel)
     {
-        panel.Children.Add(Section("Tone"));
-        AddSlider("Bass boost (100 Hz)", 0, 12, 0.5, () => _m.BassDb, v => _m.BassDb = v,
-                  v => v < 0.25 ? "Off" : $"+{v:0.0} dB", _tone);
-        AddSlider("Treble boost (6 kHz)", 0, 12, 0.5, () => _m.TrebleDb, v => _m.TrebleDb = v,
-                  v => v < 0.25 ? "Off" : $"+{v:0.0} dB", _tone);
-        _tone.Children.Add(Note(
-            "Turn both up for listening at low volume: quiet sound loses bass first, and treble too, to the ear (the " +
-            "Fletcher-Munson curves). Works on everything the player decodes: stereo, upmixed stereo and native 5.1/7.1, " +
-            "whatever the output. Tracks passed through untouched as Dolby Digital or DTS can't be changed; turn " +
-            "pass-through off above to apply it to them too. Changes apply while playing."));
-        panel.Children.Add(_tone);
+        panel.Children.Add(Section("Loudness"));
+        _loud.Children.Add(_loudOn);
+        AddLoudSlider("Listening level", 10, 120, 1, () => _m.LoudListenDb, v => _m.LoudListenDb = v, v => $"{v:0} dB SPL");
+        AddLoudSlider("Reference level", 10, 120, 1, () => _m.LoudRefDb, v => _m.LoudRefDb = v, v => $"{v:0} dB SPL");
+        AddLoudSlider("Strength", 0, 100, 5, () => _m.LoudStrengthPct, v => _m.LoudStrengthPct = v, v => $"{v:0} %");
+        AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");
+        _loud.Children.Add(_loudExtrap);
+        _loud.Children.Add(_loudKeep);
+        _loudOn.Click += (_, _) => { if (!_loading) _m.LoudEnabled = _loudOn.IsChecked == true; };
+        _loudExtrap.Click += (_, _) => { if (!_loading) _m.LoudExtrapolate = _loudExtrap.IsChecked == true; };
+        _loudKeep.Click += (_, _) => { if (!_loading) _m.LoudKeepLevel = _loudKeep.IsChecked == true; };
+        _loud.Children.Add(Note(
+            "Quiet sound loses bass first, and treble to a lesser extent, to the ear (the ISO 226 equal-loudness " +
+            "contours). Set the listening level to roughly how loud it is at your ears and the reference level to the " +
+            "level the material was balanced at (about 83 dB for cinema; lower for much music); the filter puts back what " +
+            "the ear is missing. Listening = reference does nothing. Works on everything the player decodes: stereo, " +
+            "upmixed stereo and native 5.1/7.1, whatever the output. Tracks passed through untouched as Dolby Digital or " +
+            "DTS can't be changed; turn pass-through off above to apply it to them too. Changes apply while playing."));
+        panel.Children.Add(_loud);
+    }
+
+    private void LoadLoudness()
+    {
+        bool wasLoading = _loading;
+        _loading = true;
+        _loudOn.IsChecked = _m.LoudEnabled;
+        _loudExtrap.IsChecked = _m.LoudExtrapolate;
+        _loudKeep.IsChecked = _m.LoudKeepLevel;
+        foreach (var (slider, label, get, format) in _loudSliders)
+        {
+            slider.Value = get();
+            label.Text = format(slider.Value);
+        }
+        _loading = wasLoading;
     }
 
     private void AddSlider(string title, double min, double max, double step, Func<double> get, Action<double> set,
