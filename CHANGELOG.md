@@ -19,6 +19,7 @@
   to 20 kHz, computed by the engine (`pc_loudness_curve`) from the very filters it runs, redrawn as
   you move a slider. While loudness is off it shows a dashed preview (it used to draw a flat line,
   which looked broken), and it says so if the engine can't supply the curve.
+  On Windows the graph now redraws on every change (it was drawn once and then stayed put).
 - Old `upmixBassDb` / `upmixTrebleDb` settings are ignored; the engine struct fields stay (always 0).
 - Engine: `pc_loudness.c/.h`, `pc_player_set_loudness`; `pcdump --loudness k=v,... --loud-toggle-ms N`.
   `regress.sh` "Tone" tests became "Loudness" tests.

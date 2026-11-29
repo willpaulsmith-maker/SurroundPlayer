@@ -1,6 +1,6 @@
 // The loudness filter's frequency response, drawn under the sliders in Settings ▸ Loudness. The
 // curve comes from the engine itself (pc_loudness_curve: the fitted biquads plus the preamp), so it
-// shows exactly what the filter does with the current settings. Redrawn on every change.
+// shows exactly what the filter does with the current settings. SettingsDialog calls Update() on every change.
 using System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -27,11 +27,14 @@ public sealed class LoudnessCurve : Grid
         Margin = new Thickness(0, 4, 0, 0);
         Children.Add(_canvas);
         SizeChanged += (_, _) => Draw();
-        Loaded += (_, _) => { _m.LoudnessChanged += Update; Update(); };
-        Unloaded += (_, _) => _m.LoudnessChanged -= Update;
+        // The settings dialog calls Update() after every loudness change. (Subscribing to
+        // PlayerModel.LoudnessChanged on Loaded/Unloaded didn't work: inside the ContentDialog,
+        // Unloaded can arrive after Loaded and the subscription was gone, so the graph never moved.)
+        Loaded += (_, _) => Update();
     }
 
-    private void Update()
+    /// Recompute the curve from the model's current settings and redraw.
+    public void Update()
     {
         _have = false;
         _error = null;

@@ -233,6 +233,7 @@ public sealed class SettingsDialog : ContentDialog
     private readonly CheckBox _loudExtrap = new() { Content = "Extrapolate beyond the standard's 20-90 phon range" };
     private readonly CheckBox _loudKeep = new() { Content = "Keep level (soft-limit peaks instead of lowering the volume)" };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
+    private LoudnessCurve? _curve;   // redrawn directly after every loudness change
 
     private void AddLoudSlider(string title, double min, double max, double step, Func<double> get, Action<double> set,
                                Func<double, string> format)
@@ -252,6 +253,7 @@ public sealed class SettingsDialog : ContentDialog
             label.Text = format(e.NewValue);
             if (_loading) return;
             set(e.NewValue);
+            _curve?.Update();
         };
     }
 
@@ -265,10 +267,11 @@ public sealed class SettingsDialog : ContentDialog
         AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");
         _loud.Children.Add(_loudExtrap);
         _loud.Children.Add(_loudKeep);
-        _loud.Children.Add(new LoudnessCurve(_m));   // what the filter does with these settings
-        _loudOn.Click += (_, _) => { if (!_loading) _m.LoudEnabled = _loudOn.IsChecked == true; };
-        _loudExtrap.Click += (_, _) => { if (!_loading) _m.LoudExtrapolate = _loudExtrap.IsChecked == true; };
-        _loudKeep.Click += (_, _) => { if (!_loading) _m.LoudKeepLevel = _loudKeep.IsChecked == true; };
+        _curve = new LoudnessCurve(_m);   // what the filter does with these settings
+        _loud.Children.Add(_curve);
+        _loudOn.Click += (_, _) => { if (!_loading) { _m.LoudEnabled = _loudOn.IsChecked == true; _curve?.Update(); } };
+        _loudExtrap.Click += (_, _) => { if (!_loading) { _m.LoudExtrapolate = _loudExtrap.IsChecked == true; _curve?.Update(); } };
+        _loudKeep.Click += (_, _) => { if (!_loading) { _m.LoudKeepLevel = _loudKeep.IsChecked == true; _curve?.Update(); } };
         _loud.Children.Add(Note(
             "Quiet sound loses bass first, and treble to a lesser extent, to the ear (the ISO 226 equal-loudness " +
             "contours). Set the listening level to roughly how loud it is at your ears and the reference level to the " +
@@ -292,6 +295,7 @@ public sealed class SettingsDialog : ContentDialog
             label.Text = format(slider.Value);
         }
         _loading = wasLoading;
+        _curve?.Update();
     }
 
     private void AddSlider(string title, double min, double max, double step, Func<double> get, Action<double> set,
