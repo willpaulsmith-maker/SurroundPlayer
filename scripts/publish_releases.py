@@ -59,5 +59,6 @@ if mac:
 Not signed by a registered developer yet: the first time, right-click it in Finder → **Open** → **Open**.
 macOS builds are made on a Mac (see the README), so they can lag behind Windows.
 """
-open(os.path.join(rel, "README.md"), "w").write(text)
-print(text)
+with open(os.path.join(rel, "README.md"), "w", encoding="utf-8", newline="\n") as f:
+    f.write(text)
+print(text.encode("ascii", "replace").decode())
