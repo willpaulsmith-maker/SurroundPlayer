@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-# Adds a Windows build (and the PDF manual) to the `releases` branch checkout and rewrites its
-# README's download table, newest first. Used by .github/workflows/windows.yml on commits to main
-# whose message contains [publish].
-#   publish_releases.py <releases checkout> <exe> <manual pdf> <app title> <repo url> <main sha>
+# Adds a build (the Windows exe, or the Mac zip/pkg) and the PDF manual to the `releases` branch
+# checkout and rewrites its README's download tables, newest first. Used by .github/workflows/
+# windows.yml and macos.yml on commits to main whose message contains [publish].
+#   publish_releases.py <releases checkout> <file> <manual pdf or ""> <app title> <repo url> <main sha> [folder]
+# folder: Windows (default) or macOS.
 import hashlib, os, re, shutil, sys
 
 rel, exe, pdf, title, repo, sha = sys.argv[1:7]
-os.makedirs(os.path.join(rel, "Windows"), exist_ok=True)
-shutil.copy2(exe, os.path.join(rel, "Windows", os.path.basename(exe)))
-if os.path.exists(pdf):
+folder = sys.argv[7] if len(sys.argv) > 7 else "Windows"
+os.makedirs(os.path.join(rel, folder), exist_ok=True)
+shutil.copy2(exe, os.path.join(rel, folder, os.path.basename(exe)))
+if pdf and os.path.exists(pdf):
     shutil.copy2(pdf, os.path.join(rel, os.path.basename(pdf)))
+else:   # keep linking the manual already on the branch
+    have = [f for f in os.listdir(rel) if f.lower().endswith(".pdf") and "manual" in f.lower()]
+    pdf = have[0] if have else "manual.pdf"
 
 def ver(name):
     m = re.search(r"(\d+)\.(\d+)\.(\d+)", name)
@@ -47,7 +52,7 @@ The [user manual (PDF)]({manual}) covers installing and using it
 
 {table("Windows")}
 Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
-**More info** → **Run anyway**. Latest Windows build from main {sha[:7]}.
+**More info** → **Run anyway**.
 See the [README]({repo}/blob/main/README.md) and the [changelog]({repo}/blob/main/CHANGELOG.md).
 """
 mac = table("macOS")
@@ -56,9 +61,10 @@ if mac:
 ## macOS
 
 {mac}
-Not signed by a registered developer yet: the first time, right-click it in Finder → **Open** → **Open**.
-macOS builds are made on a Mac (see the README), so they can lag behind Windows.
+macOS 14 or later, Apple Silicon and Intel. Not signed by a registered developer yet: the first time,
+right-click it in Finder → **Open** → **Open**.
 """
 with open(os.path.join(rel, "README.md"), "w", encoding="utf-8", newline="\n") as f:
     f.write(text)
 print(text.encode("ascii", "replace").decode())
+print("latest", folder, "build from main", sha[:7])

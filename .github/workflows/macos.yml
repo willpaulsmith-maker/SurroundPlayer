@@ -1,0 +1,76 @@
+# Builds the Mac app on GitHub's macOS runners (Xcode's Swift, Homebrew's nasm for the Intel FFmpeg)
+# and uploads build/SurroundPlayer-*-universal.zip. Runs the engine's regression tests against a real FFmpeg too.
+# A commit on main whose message contains [publish] also puts it on the `releases` branch (macOS/).
+# Run by hand from the Actions tab (workflow_dispatch) or on every push to main.
+name: macOS build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # publishing to the releases branch
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          brew install nasm ffmpeg
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          swift --version
+
+      # FFmpeg for both architectures takes a while; cached until its script or patches change
+      - name: FFmpeg cache
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            vendor/ffmpeg/arm64
+            vendor/ffmpeg/x86_64
+          key: ffmpeg-mac-${{ hashFiles('scripts/build_ffmpeg.sh', 'patches/ffmpeg/*.patch') }}
+
+      - name: Build FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        run: ARCHS="arm64 x86_64" scripts/build_ffmpeg.sh
+
+      - name: Build the app
+        run: |
+          ARCHS="arm64 x86_64" scripts/build_app.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SurroundPlayer-macos
+          path: build/SurroundPlayer-*-universal.zip
+          if-no-files-found: error
+
+      # the C engine against Homebrew's FFmpeg CLI (makes the test media); informational
+      - name: Engine regression tests
+        continue-on-error: true
+        run: |
+          scripts/check_portable.sh
+          scripts/regress.sh .build/portable/pcdump
+
+      - name: Publish to the releases branch
+        if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish]')
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          file=$(ls build/SurroundPlayer-*-universal.zip | head -1)
+          for attempt in 1 2 3 4 5; do   # the Windows build may publish at the same time
+            rm -rf ../rel; git worktree prune
+            git fetch --depth=1 origin releases
+            git worktree add ../rel FETCH_HEAD
+            python3 scripts/publish_releases.py ../rel "$file" "" "Surround Player" "${{ github.server_url }}/${{ github.repository }}" "${{ github.sha }}" macOS
+            (cd ../rel && git add -A && { git diff --cached --quiet || git commit -m "$(basename "$file") from main ${GITHUB_SHA::7}"; } && git push origin HEAD:releases) && exit 0
+            sleep $((attempt * 15))
+          done
+          exit 1
