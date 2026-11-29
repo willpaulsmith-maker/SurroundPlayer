@@ -22,6 +22,8 @@ jobs:
       DOTNET_NOLOGO: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the manual step compares with the previous push
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -62,6 +64,39 @@ jobs:
           path: build/*.exe
           if-no-files-found: error
 
+      # the PDF manual, printed by Edge (scripts/make_manual.ps1)
+      - name: User manual
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\make_manual.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SurroundPlayer-manual
+          path: |
+            docs/*.pdf
+            docs/manual/images/*.png
+          if-no-files-found: error
+
+      # pushes to main that touch the manual or the Windows app commit the rebuilt manual back
+      # (a push made with the workflow's own token doesn't start another run)
+      - name: Commit the rebuilt manual
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          before="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" = push ] && [ -n "$before" ] && [ "$before" != 0000000000000000000000000000000000000000 ] \
+             && ! git diff --quiet "$before" HEAD -- docs/manual Windows scripts/make_manual.ps1 2>/dev/null; then :
+          elif [ "${{ github.event_name }}" = workflow_dispatch ]; then :
+          else echo "nothing in the manual or the app changed: not committing it"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs
+          if git diff --cached --quiet; then echo "manual unchanged"; exit 0; fi
+          git commit -m "Rebuild the user manual (Windows build ${{ github.run_number }})"
+          git push origin HEAD:main
+
       - name: Publish the release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
@@ -72,7 +107,7 @@ jobs:
           awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
           tag="${GITHUB_REF_NAME}"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" build/*.exe --clobber
+            gh release upload "$tag" build/*.exe docs/*Manual*.pdf --clobber
           else
-            gh release create "$tag" build/*.exe --title "Surround Player ${tag#v}" --notes-file notes.md --latest
+            gh release create "$tag" build/*.exe docs/*Manual*.pdf --title "Surround Player ${tag#v}" --notes-file notes.md --latest
           fi

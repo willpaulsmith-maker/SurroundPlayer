@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.4</div>
+    <div class="kicker">User Manual · Version 1.5</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -106,7 +106,7 @@
     <li><span class="n">4</span><span class="t">Playing music</span><span class="d">Adding files, the playlist, search, playlists, cue sheets</span></li>
     <li><span class="n">5</span><span class="t">Watching video</span><span class="d">Video, subtitles, audio tracks, full screen</span></li>
     <li><span class="n">6</span><span class="t">Audio output</span><span class="d">Choosing the device, reading the output badge</span></li>
-    <li><span class="n">7</span><span class="t">Settings</span><span class="d">Surround output, upmix, tone, visualiser, sync</span></li>
+    <li><span class="n">7</span><span class="t">Settings</span><span class="d">Surround output, upmix, loudness, visualiser, sync</span></li>
     <li><span class="n">8</span><span class="t">The visualiser</span><span class="d">Presets and controls</span></li>
     <li><span class="n">9</span><span class="t">Keyboard shortcuts</span><span class="d">Every key on one page</span></li>
     <li><span class="n">10</span><span class="t">Troubleshooting</span><span class="d">No sound, noise, DTS, sync and more</span></li>
@@ -447,7 +447,7 @@
     <span class="badge">DOLBY DIGITAL · UPMIX</span>.</p>
   <div class="cols">
     <figure><img src="images/settings-upmix.png" alt="Settings: stereo upmix">
-      <figcaption>Figure 8 — Stereo Upmix and Loudness settings.</figcaption></figure>
+      <figcaption>Figure 8 — Stereo Upmix settings.</figcaption></figure>
     <div>
       <table>
         <tr><th>Mode</th><th>Sound</th></tr>
@@ -478,8 +478,10 @@
     lower for much music), and the filter puts back what the ear is missing. Listening equal to reference does nothing.
     <b>Strength</b> scales the correction and <b>Max boost / cut</b> limits it. <b>Keep overall level</b> soft-limits peaks instead of
     lowering the volume by the largest boost. It works on everything the player decodes: stereo, upmixed stereo and native 5.1/7.1.
-    It can't change tracks that pass through untouched as Dolby Digital or DTS, unless you turn passthrough off.
-    <i>(The screenshot above still shows the old tone sliders until the manual is rebuilt.)</i></p>
+    It can't change tracks that pass through untouched as Dolby Digital or DTS, unless you turn passthrough off.</p>
+  <figure><img src="images/loudness-curves.png" alt="Loudness correction curves" style="width:150mm">
+    <figcaption>Figure 9 — The correction the filter is fitted to, for five listening levels with the reference at
+      83&nbsp;dB (strength 100%, max boost/cut 15&nbsp;dB, which is why the quietest curves meet at +15&nbsp;dB).</figcaption></figure>
 
   <h3>Visualiser and Sync</h3>
   <figure class="half"><img src="images/settings-sync.png" alt="Settings: visualiser and sync">
