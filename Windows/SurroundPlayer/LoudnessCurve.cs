@@ -18,6 +18,7 @@ public sealed class LoudnessCurve : Grid
     private readonly Canvas _canvas = new();
     private readonly PlayerModel _m;
     private bool _have;
+    private string? _error;   // why there's no curve (shown on the graph instead of a silent flat line)
 
     public LoudnessCurve(PlayerModel model)
     {
@@ -33,13 +34,17 @@ public sealed class LoudnessCurve : Grid
     private void Update()
     {
         _have = false;
+        _error = null;
         try
         {
+            // computed as if switched on, so the sliders' effect shows even while it's off (drawn as a preview)
             var l = _m.LoudnessEngine;
+            l.enabled = 1;
             _have = Native.pc_loudness_curve(ref l, 48000, N, _f, _g) == N;
+            if (!_have) _error = "Curve unavailable (the engine returned nothing)";
         }
-        catch (DllNotFoundException) { }
-        catch (EntryPointNotFoundException) { }
+        catch (DllNotFoundException) { _error = "Curve unavailable: playercore.dll not found"; }
+        catch (EntryPointNotFoundException) { _error = "Curve unavailable: this playercore.dll has no pc_loudness_curve"; }
         Draw();
     }
 
@@ -94,14 +99,25 @@ public sealed class LoudnessCurve : Grid
             }
         }
         Rule(left, Y(0), left + pw, Y(0), text, 1, dashed: true);
-        if (!_have) return;
+        if (!_have)
+        {
+            if (_error != null)
+            {
+                var err = new TextBlock { Text = _error, FontSize = 11, Foreground = text };
+                Canvas.SetLeft(err, left + 8);
+                Canvas.SetTop(err, Y(0) - 22);
+                _canvas.Children.Add(err);
+            }
+            return;
+        }
 
         var pts = new PointCollection();
         for (int i = 0; i < N; i++) pts.Add(new Point(X(_f[i]), Y(_g[i])));
         bool on = _m.LoudEnabled;
-        _canvas.Children.Add(new Polyline { Points = pts, Stroke = on ? accent : text, StrokeThickness = 2,
-                                            StrokeLineJoin = PenLineJoin.Round });
-        var cap = new TextBlock { Text = on ? "dB, as the filter runs now" : "Off: no change", FontSize = 11, Foreground = text };
+        var line = new Polyline { Points = pts, Stroke = on ? accent : text, StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round };
+        if (!on) line.StrokeDashArray = new DoubleCollection { 2, 2 };
+        _canvas.Children.Add(line);
+        var cap = new TextBlock { Text = on ? "dB, as the filter runs now" : "Off: a preview. Tick Loudness compensation to apply it", FontSize = 11, Foreground = text };
         cap.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Canvas.SetLeft(cap, left + pw - cap.DesiredSize.Width - 2);
         Canvas.SetTop(cap, top);

@@ -58,6 +58,17 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem build\*.exe | Format-Table Name, Length
 
+      # the settings' loudness graph calls this through P/Invoke; a missing export would leave it flat
+      - name: Check the engine DLL exports pc_loudness_curve
+        shell: pwsh
+        run: |
+          . scripts\win_env.ps1
+          Enter-PcDevShell
+          $dll = Get-ChildItem .build\win-release -Filter "*core.dll" | Select-Object -First 1
+          $ex = dumpbin /exports $dll.FullName | Out-String
+          if ($ex -notmatch 'pc_loudness_curve') { Write-Error "pc_loudness_curve is not exported from $($dll.Name)"; exit 1 }
+          "ok: pc_loudness_curve is exported from $($dll.Name)"
+
       - uses: actions/upload-artifact@v4
         with:
           name: SurroundPlayer-windows-x64

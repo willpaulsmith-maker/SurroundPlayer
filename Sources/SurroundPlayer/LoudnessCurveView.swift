@@ -11,6 +11,7 @@ struct LoudnessCurveView: View {
 
     private var curve: (f: [Double], g: [Double])? {
         var l = settings.engine
+        l.enabled = 1   // as if switched on, so the sliders' effect shows while it's off (drawn as a preview)
         var f = [Double](repeating: 0, count: Self.n), g = [Double](repeating: 0, count: Self.n)
         let got = f.withUnsafeMutableBufferPointer { fp in
             g.withUnsafeMutableBufferPointer { gp in
@@ -56,14 +57,18 @@ struct LoudnessCurveView: View {
             }
             var zero = Path(); zero.move(to: CGPoint(x: left, y: y(0))); zero.addLine(to: CGPoint(x: left + pw, y: y(0)))
             ctx.stroke(zero, with: .color(.secondary), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            guard let c else { return }
+            guard let c else {
+                ctx.draw(Text("Curve unavailable (the engine returned nothing)").font(.caption2).foregroundColor(.secondary),
+                         at: CGPoint(x: left + pw / 2, y: y(0) - 4), anchor: .bottom)
+                return
+            }
             var p = Path()
             for i in 0..<Self.n {
                 let pt = CGPoint(x: x(c.f[i]), y: y(c.g[i]))
                 if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
             }
-            ctx.stroke(p, with: .color(on ? .accentColor : .secondary), style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-            ctx.draw(Text(on ? "dB, as the filter runs now" : "Off: no change").font(.caption2).foregroundColor(.secondary),
+            ctx.stroke(p, with: .color(on ? .accentColor : .secondary), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: on ? [] : [2, 2]))
+            ctx.draw(Text(on ? "dB, as the filter runs now" : "Off: a preview. Turn on Loudness compensation to apply it").font(.caption2).foregroundColor(.secondary),
                      at: CGPoint(x: left + pw - 2, y: top), anchor: .topTrailing)
         }
         .frame(height: 150)
