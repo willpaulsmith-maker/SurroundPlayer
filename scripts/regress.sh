@@ -283,6 +283,23 @@ run "$W/tn2.flac" "$W/sl.raw" --pcm --no-upmix --loudness listen=50,ref=83,limit
     [ -n "${ss:-}" ] && loudcheck "strength 50%: half the correction" "$s0" "$ss" "6.7,8.3 3.7,5.1 -0.5,0.5 -1.2,-0.1 0.6,1.7"
     [ -n "${sl:-}" ] && loudcheck "max boost/cut 6 dB" "$s0" "$sl" "5.2,6.8 5.2,6.8 -0.5,0.5 -1.9,-0.7 1.6,3.0"
 }
+# between the 29 table frequencies too: the fit follows the standard's curve there (a cascade fitted
+# at the band centres only, Q 4.32, dipped up to 2.8 dB between them; this caught that)
+BF="35.5 56 89 141 2250 4470"
+BT="0.04*sin(2*PI*35.5*t)+0.04*sin(2*PI*56*t)+0.04*sin(2*PI*89*t)+0.04*sin(2*PI*141*t)+0.04*sin(2*PI*2250*t)+0.04*sin(2*PI*4470*t)"
+ff -f lavfi -i "aevalsrc=$BT|$BT:s=48000:d=6" -t 6 -c:a flac "$W/between.flac"
+run "$W/between.flac" "$W/b0.raw" --pcm --no-upmix && b0=$("$PY" -I "$W/tone.py" "$W/b0.raw" 2 0,1 $BF)
+run "$W/between.flac" "$W/bl.raw" --pcm --no-upmix --loudness listen=50,ref=83 && bl=$("$PY" -I "$W/tone.py" "$W/bl.raw" 2 0,1 $BF)
+[ -n "${b0:-}" ] && [ -n "${bl:-}" ] && {
+    r=$("$PY" -c '
+import sys
+b = [float(v) for v in sys.argv[1].split()]; x = [float(v) for v in sys.argv[2].split()]
+want = [14.74, 12.96, 10.68, 8.26, -1.06, -1.18]   # the standard, interpolated (dB over log f)
+d = [xi - bi for xi, bi in zip(x, b)]
+worst = max(abs(di - w) for di, w in zip(d, want))
+print(("ok " if worst <= 0.6 else "BAD ") + ", ".join("%s Hz %+.1f" % (f, di) for f, di in zip(sys.argv[3].split(), d)) + " (worst %.2f dB off the curve)" % worst)' "$b0" "$bl" "$BF")
+    case "$r" in ok*) pass "between the bands, listening 50 dB: ${r#ok }";; *) fail "between the bands: ${r#BAD }";; esac
+}
 # off, or listening = reference (nothing to correct): bit-identical; on: no samples lost or added, channels in place
 run "$W/src.flac" "$W/tf0.raw" --mc-pcm && run "$W/src.flac" "$W/tf1.raw" --mc-pcm --loudness on=0,listen=40 && {
     cmp -s "$W/tf0.raw" "$W/tf1.raw" && pass "loudness off: bit-identical" || fail "loudness off: output differs"

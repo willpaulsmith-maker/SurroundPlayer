@@ -86,45 +86,106 @@ typedef struct {
     Biquad bq[NB];
 } Coeffs;
 
-// Fit the cascade (1/3-octave, Q = 4.32) to the target. `g` holds the band gains: warm-started
-// when `iters` is small. Returns the worst error (dB) at the table frequencies via *err if given.
-static void design(const Par *p, double fs, Coeffs *out, double *g, int iters, double *err) {
+// The fit: peaking bands at the 29 table frequencies, Q 2.15 (about 2/3 octave, so neighbours
+// overlap and the sum is smooth), gains chosen by least squares on a grid of 4 points per third
+// octave from 20 Hz to 12.5 kHz. The target between table frequencies is interpolated (dB over
+// log f). A peaking filter's dB response is close to proportional to its gain, so with a fixed
+// unit-gain basis B the gains are g = P t, P = (B'B + lambda I)^-1 B', and one or two correction
+// passes g += P (t - R(g)) take care of the non-linearity. (Until 2026-11-29 it was Q 4.32 fitted
+// at the band centres only, which left dips of up to 2.8 dB between bands.)
+#define BAND_Q 2.15
+#define NG (4 * (NB - 1) + 1)
+typedef struct {
+    int m, ng;                  // bands and grid points in use (both below 0.45 fs)
+    int idx[NB];                // table index of each band
+    double cw[NG], c2w[NG];     // cos(w), cos(2w) at the grid points
+    double tpos[NG];            // grid point position in the table (fractional index), for the target
+    double P[NB][NG];
+} Fit;
+
+static void fit_init(Fit *F, double fs) {
+    memset(F, 0, sizeof(*F));
+    for (int i = 0; i < NB; i++) if (FREQ[i] < 0.45 * fs) F->idx[F->m++] = i;
+    for (int k = 0; k < NG; k++) {
+        double pos = k / 4.0, f = FREQ[0] * pow(FREQ[NB - 1] / FREQ[0], pos / (NB - 1));
+        if (f >= 0.45 * fs) break;
+        double w = 2.0 * PI * f / fs;
+        F->cw[F->ng] = cos(w);
+        F->c2w[F->ng] = cos(2.0 * w);
+        F->tpos[F->ng] = pos;
+        F->ng++;
+    }
+    int m = F->m, ng = F->ng;
+    double (*B)[NB] = malloc(sizeof(double[NG][NB]));   // not static: create can run on any thread
+    if (!B) { F->m = 0; return; }                       // no bands: a flat (bypass) stage
+    double M[NB][2 * NB];
+    for (int j = 0; j < m; j++) {
+        Biquad q = peaking(FREQ[F->idx[j]], fs, 6.0, BAND_Q);
+        for (int k = 0; k < ng; k++) B[k][j] = mag_db(&q, F->cw[k], F->c2w[k]) / 6.0;
+    }
+    // [B'B + lambda I | I] -> [I | inverse] by Gauss-Jordan
+    for (int a = 0; a < m; a++)
+        for (int b = 0; b < 2 * m; b++) {
+            double v = 0;
+            if (b < m) { for (int k = 0; k < ng; k++) v += B[k][a] * B[k][b]; if (a == b) v += 0.01; }
+            else v = (b - m == a);
+            M[a][b] = v;
+        }
+    for (int c = 0; c < m; c++) {
+        int piv = c;
+        for (int a = c + 1; a < m; a++) if (fabs(M[a][c]) > fabs(M[piv][c])) piv = a;
+        if (piv != c) for (int b = 0; b < 2 * m; b++) { double t = M[c][b]; M[c][b] = M[piv][b]; M[piv][b] = t; }
+        double d = M[c][c];
+        for (int b = 0; b < 2 * m; b++) M[c][b] /= d;
+        for (int a = 0; a < m; a++)
+            if (a != c && M[a][c] != 0) { double f = M[a][c]; for (int b = 0; b < 2 * m; b++) M[a][b] -= f * M[c][b]; }
+    }
+    for (int j = 0; j < m; j++)
+        for (int k = 0; k < ng; k++) {
+            double v = 0;
+            for (int a = 0; a < m; a++) v += M[j][m + a] * B[k][a];
+            F->P[j][k] = v;
+        }
+    free(B);
+}
+
+// The target (dB) at grid point k, from the 29 table gains.
+static double target_at(const Fit *F, const double *t, int k) {
+    double pos = F->tpos[k];
+    int i = (int)pos;
+    if (i >= NB - 1) return t[NB - 1];
+    double x = pos - i;
+    return t[i] + x * (t[i + 1] - t[i]);
+}
+
+// Fit the cascade to the target. `g` holds the band gains: warm-started when `iters` is small.
+// Returns the worst error (dB) on the grid via *err if given.
+static void design(const Par *p, const Fit *F, double fs, Coeffs *out, double *g, int iters, double *err) {
     memset(out, 0, sizeof(*out));
     out->pre = 1.0;
     if (err) *err = 0;
-    double t[NB];
+    double t[NB], tg[NG], res[NG];
     target_gains(p, t);
-    int idx[NB], m = 0;
-    for (int i = 0; i < NB; i++) if (FREQ[i] < 0.45 * fs) idx[m++] = i;
-
-    double cw[NB], c2w[NB];
-    for (int k = 0; k < m; k++) {
-        double w = 2.0 * PI * FREQ[idx[k]] / fs;
-        cw[k] = cos(w);
-        c2w[k] = cos(2.0 * w);
-    }
-    const double Q = 4.32, lim = p->limit * 2.0 + 6.0;
+    int m = F->m, ng = F->ng;
+    for (int k = 0; k < ng; k++) tg[k] = target_at(F, t, k);
+    const double lim = p->limit * 2.0 + 6.0;
     Biquad tmp[NB];
-    for (int it = 0; it < iters; it++) {
-        for (int k = 0; k < m; k++) tmp[k] = peaking(FREQ[idx[k]], fs, g[k], Q);
-        double step[NB];
-        for (int k = 0; k < m; k++) {
-            double R = 0;
-            for (int j = 0; j < m; j++) R += mag_db(&tmp[j], cw[k], c2w[k]);
-            step[k] = 0.5 * (t[idx[k]] - R);
-        }
-        for (int k = 0; k < m; k++) g[k] = fmin(lim, fmax(-lim, g[k] + step[k]));
-    }
-    for (int k = 0; k < m; k++) tmp[k] = peaking(FREQ[idx[k]], fs, g[k], Q);
-
-    if (err) {
+    for (int it = 0; it <= iters; it++) {
+        for (int j = 0; j < m; j++) tmp[j] = peaking(FREQ[F->idx[j]], fs, g[j], BAND_Q);
         double worst = 0;
-        for (int k = 0; k < m; k++) {
+        for (int k = 0; k < ng; k++) {
             double R = 0;
-            for (int j = 0; j < m; j++) R += mag_db(&tmp[j], cw[k], c2w[k]);
-            worst = fmax(worst, fabs(t[idx[k]] - R));
+            for (int j = 0; j < m; j++) R += mag_db(&tmp[j], F->cw[k], F->c2w[k]);
+            res[k] = tg[k] - R;
+            worst = fmax(worst, fabs(res[k]));
         }
-        *err = worst;
+        if (err) *err = worst;
+        if (it == iters) break;
+        for (int j = 0; j < m; j++) {
+            double d = 0;
+            for (int k = 0; k < ng; k++) d += F->P[j][k] * res[k];
+            g[j] = fmin(lim, fmax(-lim, g[j] + d));
+        }
     }
     // headroom: the cascade's peak on a log grid
     double peak = 0, fhi = fmin(20000.0, 0.45 * fs);
@@ -151,6 +212,7 @@ struct PCLoud {
     double gains[NB];       // warm start for the fit
     int gains_valid;
     Coeffs c;
+    Fit fit;                // least-squares fit for this rate
     int ch;                 // channel count the state is for
     double z1[MAXCH][NB], z2[MAXCH][NB];
 };
@@ -159,6 +221,7 @@ PCLoud *pc_loud_create(int rate) {
     PCLoud *l = calloc(1, sizeof(*l));
     if (!l) return NULL;
     l->rate = rate;
+    fit_init(&l->fit, rate);
     l->fresh = 1;
     l->c.pre = 1.0;
     return l;
@@ -244,7 +307,7 @@ void pc_loud_process(PCLoud *l, void **data, int n, int ch, int fmt) {
         int cold = !l->gains_valid;
         if (cold) memset(l->gains, 0, sizeof(l->gains));
         int was_flat = l->c.n == 0;
-        design(&l->cur, l->rate, &l->c, l->gains, cold ? 80 : 16, NULL);
+        design(&l->cur, &l->fit, l->rate, &l->c, l->gains, cold ? 3 : 2, NULL);
         l->gains_valid = 1;
         if (was_flat) clear_state(l);   // starting from flat: nothing to continue
         else {                          // bands that dropped out start from silence if they come back
@@ -284,7 +347,11 @@ double pc_loudness_response_db(const PCLoudness *in, int rate, double freq_hz) {
     Par p = par_from(&s);
     Coeffs c;
     double g[NB] = {0};
-    design(&p, rate, &c, g, 80, NULL);
+    Fit *F = malloc(sizeof(Fit));
+    if (!F) return 0;
+    fit_init(F, rate);
+    design(&p, F, rate, &c, g, 4, NULL);
+    free(F);
     double w = 2.0 * PI * freq_hz / rate, r = 0, cw = cos(w), c2w = cos(2.0 * w);
     for (int k = 0; k < c.n; k++) r += mag_db(&c.bq[k], cw, c2w);
     return r + 20.0 * log10(c.pre);

@@ -1,8 +1,9 @@
 // PORTABLE: ISO 226:2003 loudness compensation (equal-loudness / Fletcher-Munson), Surround Bridge's and Surround Player's
 // replacement for the old bass/treble tone shelves. The correction at each of the standard's 29
 // frequencies is the difference between the ear's deviation from flat at the listening level and
-// at a reference level; a cascade of 1/3-octave peaking biquads is fitted to it and run on the
-// finished output (every channel alike), just before the encoder / PCM output. No dependencies
+// at a reference level; a cascade of peaking biquads at the standard's 1/3-octave frequencies is
+// least-squares fitted to it (between those frequencies too) and run on the finished output (every
+// channel alike), just before the encoder / PCM output. No dependencies
 // beyond libm; the same maths as the Windows APO in github.com/willpaulsmith-maker/iso226-loudness-eq.
 #ifndef PC_LOUDNESS_H
 #define PC_LOUDNESS_H

@@ -97,6 +97,24 @@ jobs:
           git commit -m "Rebuild the user manual (Windows build ${{ github.run_number }})"
           git push origin HEAD:main
 
+      # a commit on main whose message contains [publish] also puts the exe and the manual on the
+      # `releases` branch (where the downloads live), with a regenerated README listing newest first
+      - name: Publish to the releases branch
+        if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish]')
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin releases
+          git worktree add ../rel FETCH_HEAD
+          exe=$(ls build/*-windows-x64.exe | head -1)
+          pdf=$(ls docs/*Manual*.pdf | head -1)
+          python scripts/publish_releases.py ../rel "$exe" "$pdf" "Surround Player" "${{ github.server_url }}/${{ github.repository }}" "${{ github.sha }}"
+          cd ../rel
+          git add -A
+          git commit -m "$(basename "$exe") from main ${GITHUB_SHA::7}"
+          git push origin HEAD:releases
+
       - name: Publish the release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash

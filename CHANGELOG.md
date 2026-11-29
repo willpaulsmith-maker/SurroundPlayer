@@ -11,6 +11,10 @@
   stereo, native 5.1/7.1; PCM, Dolby Digital, DTS), live and ramped, so there's no click. Off,
   or listening = reference, is bit-for-bit untouched. Passed-through tracks can't be changed.
   Same maths as the Windows APO in iso226-loudness-eq and Surround Bridge 1.4.0.
+- The loudness filter follows the ISO 226 curve smoothly: its 29 bands are wider (Q 2.15) and fitted by
+  least squares between the standard's frequencies too, so the response is within 0.3 dB of the curve
+  everywhere from 20 Hz to 12.5 kHz (the first version dipped up to 2.8 dB between bands in the bass).
+  `regress.sh` "between the bands" checks it.
 - Old `upmixBassDb` / `upmixTrebleDb` settings are ignored; the engine struct fields stay (always 0).
 - Engine: `pc_loudness.c/.h`, `pc_player_set_loudness`; `pcdump --loudness k=v,... --loud-toggle-ms N`.
   `regress.sh` "Tone" tests became "Loudness" tests.

@@ -5,7 +5,7 @@ HDMI TV as a **Dolby Digital (AC3) or DTS bitstream**, so the TV can forward it 
 optical (S/PDIF) to a surround amp. Optical can't carry multichannel PCM, so surround has
 to arrive compressed. The approach is modelled on Kodi's WASAPI-exclusive passthrough.
 
-Download pre-compiled releases [here](https://github.com/smithtopher/SurroundPlayer/releases).
+Download the latest builds from the [`releases` branch](https://github.com/willpaulsmith-maker/SurroundPlayer/tree/releases) (newest first: `Windows/` and `macOS/`).
 
 📖 **[User manual (PDF)](docs/Surround_Player_Manual.pdf)**: overview, installation, TV/amp setup, and how to use
 every feature, with screenshots. Its source is [`docs/manual/manual.html`](docs/manual/manual.html); re-export it with
