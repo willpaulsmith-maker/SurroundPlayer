@@ -15,6 +15,9 @@
   least squares between the standard's frequencies too, so the response is within 0.3 dB of the curve
   everywhere from 20 Hz to 12.5 kHz (the first version dipped up to 2.8 dB between bands in the bass).
   `regress.sh` "between the bands" checks it.
+- **A graph of the filter** under the loudness sliders in Settings: the response in dB from 20 Hz
+  to 20 kHz, computed by the engine (`pc_loudness_curve`) from the very filters it runs, redrawn as
+  you move a slider.
 - Old `upmixBassDb` / `upmixTrebleDb` settings are ignored; the engine struct fields stay (always 0).
 - Engine: `pc_loudness.c/.h`, `pc_player_set_loudness`; `pcdump --loudness k=v,... --loud-toggle-ms N`.
   `regress.sh` "Tone" tests became "Loudness" tests.

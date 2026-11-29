@@ -357,6 +357,30 @@ double pc_loudness_response_db(const PCLoudness *in, int rate, double freq_hz) {
     return r + 20.0 * log10(c.pre);
 }
 
+int pc_loudness_curve(const PCLoudness *in, int rate, int n, double *freq_hz, double *gain_db) {
+    if (n < 2 || !freq_hz || !gain_db) return 0;
+    if (rate < 8000) rate = 48000;
+    PCLoudness s = *in;
+    pc_loudness_sanitize(&s);
+    Par p = par_from(&s);
+    Coeffs c;
+    double g[NB] = {0};
+    Fit *F = malloc(sizeof(Fit));
+    if (!F) return 0;
+    fit_init(F, rate);
+    design(&p, F, rate, &c, g, 4, NULL);
+    free(F);
+    double fhi = fmin(20000.0, 0.49 * rate), pre = 20.0 * log10(c.pre);
+    for (int i = 0; i < n; i++) {
+        double f = 20.0 * pow(fhi / 20.0, (double)i / (n - 1)), w = 2.0 * PI * f / rate, r = pre;
+        double cw = cos(w), c2w = cos(2.0 * w);
+        for (int k = 0; k < c.n; k++) r += mag_db(&c.bq[k], cw, c2w);
+        freq_hz[i] = f;
+        gain_db[i] = c.n ? r : 0.0;
+    }
+    return n;
+}
+
 int pc_loudness_target(const PCLoudness *in, double *freq_hz, double *gain_db) {
     PCLoudness s = *in;
     pc_loudness_sanitize(&s);

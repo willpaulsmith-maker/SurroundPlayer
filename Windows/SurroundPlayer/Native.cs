@@ -120,6 +120,9 @@ internal static unsafe class Native
         public int enabled, listen_db, ref_db, strength_pct, limit_db, extrapolate, keep_level;
     }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_loudness(IntPtr p, ref PCLoudness l);
+    /// The loudness filter's response for these settings (pc_loudness.h), for the curve in Settings.
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);
 
     // gapless playback
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_next(IntPtr p,

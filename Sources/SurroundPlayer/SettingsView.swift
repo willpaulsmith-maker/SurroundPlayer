@@ -173,6 +173,7 @@ struct SettingsView: View {
                 .disabled(!model.loudness.enabled)
             Toggle("Extend beyond the standard's range (20-90 phon)", isOn: loudFlag(\.extrapolate))
                 .disabled(!model.loudness.enabled)
+            LoudnessCurveView(settings: model.loudness)   // what the filter does with these settings
             note("""
             Quiet sound loses bass first, and treble to a lesser extent, to the ear (the ISO 226 equal-loudness \
             contours). Set the listening level to roughly how loud it is at your ears and the reference level to \

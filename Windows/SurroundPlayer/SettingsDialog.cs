@@ -265,6 +265,7 @@ public sealed class SettingsDialog : ContentDialog
         AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");
         _loud.Children.Add(_loudExtrap);
         _loud.Children.Add(_loudKeep);
+        _loud.Children.Add(new LoudnessCurve(_m));   // what the filter does with these settings
         _loudOn.Click += (_, _) => { if (!_loading) _m.LoudEnabled = _loudOn.IsChecked == true; };
         _loudExtrap.Click += (_, _) => { if (!_loading) _m.LoudExtrapolate = _loudExtrap.IsChecked == true; };
         _loudKeep.Click += (_, _) => { if (!_loading) _m.LoudKeepLevel = _loudKeep.IsChecked == true; };

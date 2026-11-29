@@ -13,7 +13,8 @@ docs; this file is the context for continuing development.
   is created at open (not passthrough), reset in `audio_reset` (seek), settings via `pc_player_set_loudness`
   (under `upmix_lock` + `loud_gen`). Off or listen = ref: bit-exact. The `tone_*` code in engine.c is gone;
   `PCUpmix.bass_db/treble_db` stay in the struct (zeroed in `upmix_settings`) so Native.cs and pc_upmix.* match.
-- Apps: Windows `PlayerModel.Upmix.cs` (`Loud*` props, `PushLoudness`), `SettingsDialog.cs` (Loudness section),
+- Apps: Windows `PlayerModel.Upmix.cs` (`Loud*` props, `PushLoudness`, `LoudnessChanged`), `SettingsDialog.cs` (Loudness
+  section + `LoudnessCurve.cs`, the response graph from `pc_loudness_curve`; Mac `LoudnessCurveView.swift`),
   `Settings.cs` (`loud*` keys); Mac `Loudness.swift`, `PlayerModel.loudness`, `SettingsView.toneSection`.
   Test: regress "Loudness" sections; `pcdump --loudness listen=50,ref=83`.
 - **CI (2026-11-29):** `.github/workflows/windows.yml` builds FFmpeg (cached) + the WinUI app on GitHub's Windows

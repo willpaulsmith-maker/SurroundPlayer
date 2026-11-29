@@ -35,6 +35,10 @@ void pc_loud_process(PCLoud *l, void **data, int n, int ch, int sample_fmt);
 
 // Design only (tests): the gain in dB the fitted cascade has at `freq_hz` for these settings.
 double pc_loudness_response_db(const PCLoudness *l, int rate, double freq_hz);
+// For the settings' curve preview: the filter's actual response in dB (preamp included) at `n`
+// log-spaced frequencies from 20 Hz to 20 kHz, as it would run at `rate` (0 = 48 kHz) with these
+// settings. Off, or listen = ref: all 0. Returns n (0 on bad arguments).
+PC_API int pc_loudness_curve(const PCLoudness *l, int rate, int n, double *freq_hz, double *gain_db);
 // The target curve (no fitting) at the 29 table frequencies; returns 29.
 int pc_loudness_target(const PCLoudness *l, double *freq_hz, double *gain_db);
 

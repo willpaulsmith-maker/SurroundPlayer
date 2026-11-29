@@ -69,20 +69,27 @@ public sealed partial class PlayerModel
         assign();
         _settings.Save();
         PushLoudness();
+        LoudnessChanged?.Invoke();
     }
+
+    /// Raised on the UI thread after any loudness setting changes (the settings' curve redraws).
+    public event Action? LoudnessChanged;
+
+    /// The loudness settings as the engine takes them.
+    internal Native.PCLoudness LoudnessEngine => new()
+    {
+        enabled = _settings.loudEnabled ? 1 : 0,
+        listen_db = _settings.loudListenDb,
+        ref_db = _settings.loudRefDb,
+        strength_pct = _settings.loudStrengthPct,
+        limit_db = _settings.loudLimitDb,
+        extrapolate = _settings.loudExtrapolate ? 1 : 0,
+        keep_level = _settings.loudKeepLevel ? 1 : 0,
+    };
 
     private void PushLoudness()
     {
-        var l = new Native.PCLoudness
-        {
-            enabled = _settings.loudEnabled ? 1 : 0,
-            listen_db = _settings.loudListenDb,
-            ref_db = _settings.loudRefDb,
-            strength_pct = _settings.loudStrengthPct,
-            limit_db = _settings.loudLimitDb,
-            extrapolate = _settings.loudExtrapolate ? 1 : 0,
-            keep_level = _settings.loudKeepLevel ? 1 : 0,
-        };
+        var l = LoudnessEngine;
         Native.pc_player_set_loudness(_player, ref l);
     }
 
