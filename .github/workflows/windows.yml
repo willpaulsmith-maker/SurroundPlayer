@@ -79,7 +79,7 @@ jobs:
       - name: User manual
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File scripts\make_manual.ps1
+          powershell -ExecutionPolicy Bypass -File scripts\make_manual.ps1 -App (Get-ChildItem build\SurroundPlayer-*-windows-x64.exe | Select-Object -First 1).FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4

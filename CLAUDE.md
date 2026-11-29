@@ -20,7 +20,8 @@ docs; this file is the context for continuing development.
 - **CI (2026-11-29):** `.github/workflows/windows.yml` builds FFmpeg (cached) + the WinUI app on GitHub's Windows
   runners and prints the manual (`scripts/make_manual.ps1`, committed back to main); `[publish]` in a main commit
   message also puts the exe + manual on the `releases` branch; a `v*` tag makes a GitHub release. The WinUI build
-  compiles; the dialog hasn't been looked at (no snapshot mode in this app).
+  compiles. `SurroundPlayer.exe --settings-snapshot <dir>` (needs `SURROUND_DATA_DIR`, `SettingsSnapshot.cs`) renders
+  the Settings dialog's sections to PNG, loudness on; `make_manual.ps1 -App <exe>` uses it for the settings-*.png pictures.
 - **Unverified:** WinUI and SwiftUI changes written without a Windows/Mac build. Core built with gcc against
   FFmpeg 6.1 + a compat shim; regress.sh passes except "upmix latency" (50050 vs 50048), which also fails on the
   unmodified code with that FFmpeg. The manual's tone screenshot is stale.

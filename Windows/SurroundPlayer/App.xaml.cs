@@ -37,6 +37,24 @@ public partial class App : Application
             Environment.Exit(rc);
             return;
         }
+        // --settings-snapshot <dir>: the Settings dialog's sections to PNG (needs SURROUND_DATA_DIR), then quit
+        int ss = Array.IndexOf(argv, "--settings-snapshot");
+        if (ss >= 0 && ss + 1 < argv.Length)
+        {
+            int rc = 0;
+            try
+            {
+                await SettingsSnapshot.RunAsync(argv[ss + 1]);
+            }
+            catch (Exception e)
+            {
+                System.IO.Directory.CreateDirectory(argv[ss + 1]);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(argv[ss + 1], "error.txt"), e.ToString());
+                rc = 1;
+            }
+            Environment.Exit(rc);
+            return;
+        }
         // files passed on the command line / "Open with" are added and played
         var files = argv.Where(a => !a.StartsWith("--")).ToArray();
         _window = new MainWindow(files);
