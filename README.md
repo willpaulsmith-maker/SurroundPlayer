@@ -8,7 +8,7 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[Windows/SurroundPlayer-1.5.0-windows-x64.exe](Windows/SurroundPlayer-1.5.0-windows-x64.exe)** (latest) | 1.5.0 | 73 MB | `6b559e4b09d775085a31692e4e31d954ec5dd37bbd2169c65ac4ddd90b25343a` |
+| **[Windows/SurroundPlayer-1.5.0-windows-x64.exe](Windows/SurroundPlayer-1.5.0-windows-x64.exe)** (latest) | 1.5.0 | 73 MB | `527004d062f4e3180ceeee7f1108db6b8c0d8e824ea3b5c993d8f8028d9ad7ce` |
 | [Windows/SurroundPlayer-1.4.0-windows-x64.exe](Windows/SurroundPlayer-1.4.0-windows-x64.exe) | 1.4.0 | 73 MB | `6e46045e3c90a696b1ff2e4b822a3e201c02299640d99dae7ab12edeae00a978` |
 | [Windows/SurroundPlayer-1.3.4-windows-x64.exe](Windows/SurroundPlayer-1.3.4-windows-x64.exe) | 1.3.4 | 73 MB | `4ce4adf87d66367ec8bc281ac32da1cd7a026b050a7ec1eb9f2857728b71115c` |
 | [Windows/SurroundPlayer-1.3.3-windows-x64.exe](Windows/SurroundPlayer-1.3.3-windows-x64.exe) | 1.3.3 | 73 MB | `f448fb3172292602d79cdd69b694c5616e3e6d01e849f0e8bb66ed7d80843344` |
@@ -27,7 +27,7 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 | [Windows/SurroundPlayer-1.1.0-windows-x64.exe](Windows/SurroundPlayer-1.1.0-windows-x64.exe) | 1.1.0 | 73 MB | `e90fbebc9ffc91cc54623f32821f646408c6f860fd4c6314d22106c1f90c4b42` |
 
 Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
-**More info** → **Run anyway**. Latest Windows build from main 11b59be.
+**More info** → **Run anyway**.
 See the [README](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/README.md) and the [changelog](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/CHANGELOG.md).
 
 ## macOS
@@ -39,5 +39,5 @@ See the [README](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main
 | [macOS/SurroundPlayer-1.2.7-universal.zip](macOS/SurroundPlayer-1.2.7-universal.zip) | 1.2.7 | 18 MB | `b7aeec257567d6b99e750dbd8a411ac7d72f2eb013e0e8f4cea72c2f2226e159` |
 | [macOS/SurroundPlayer-1.2.1-universal.zip](macOS/SurroundPlayer-1.2.1-universal.zip) | 1.2.1 | 17 MB | `272756b9cf4462da37e1b35b53a0c962c5373a8128c5588fe9e38621b3d81a21` |
 
-Not signed by a registered developer yet: the first time, right-click it in Finder → **Open** → **Open**.
-macOS builds are made on a Mac (see the README), so they can lag behind Windows.
+macOS 14 or later, Apple Silicon and Intel. Not signed by a registered developer yet: the first time,
+right-click it in Finder → **Open** → **Open**.
