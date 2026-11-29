@@ -136,6 +136,7 @@ public sealed partial class PlayerModel : Observable
         _deviceCb = ctx => { DebugTrace.Log("device change notification"); _ui.TryEnqueue(RefreshDevices); };
         Native.pc_player_set_callbacks(_player, _videoCb, _eventCb, IntPtr.Zero);
         PushUpmix();
+        PushLoudness();
         DebugTrace.Log("model: device callback");
         Native.pc_set_device_change_callback(_deviceCb, IntPtr.Zero);
         DebugTrace.Log("model: list devices");

@@ -164,7 +164,7 @@
       <li><b>Bit-perfect passthrough</b> of tracks that are already Dolby Digital or DTS.</li>
       <li><b>Multichannel PCM</b> for an AV receiver on HDMI, with no conversion at all.</li>
       <li><b>Stereo upmix</b> turns stereo music and TV into 5.1, with presets and fine controls.</li>
-      <li><b>Bass and treble boost</b> for low-volume listening.</li>
+      <li><b>ISO 226 loudness compensation</b> for low-volume listening.</li>
     </ul>
     <ul>
       <li><b>Video</b> with hardware decoding, kept in sync with the audio; adjustable delay for slow amps.</li>
@@ -180,7 +180,7 @@
     <tr><th>Feature</th><th style="width:15%">Windows</th><th style="width:22%">macOS</th></tr>
     <tr><td>Dolby Digital / DTS transcode and passthrough</td><td>✓</td><td>✓</td></tr>
     <tr><td>Multichannel PCM, stereo upmix</td><td>✓</td><td>✓</td></tr>
-    <tr><td>Bass and treble boost</td><td>✓ (1.4)</td><td>— (coming)</td></tr>
+    <tr><td>Loudness compensation (ISO 226)</td><td>✓ (1.5)</td><td>✓ (1.5)</td></tr>
     <tr><td>Audio track menu, cover art, folder art, cue sheets, Open Recent, visualiser</td><td>✓</td><td>✓</td></tr>
     <tr><td>Playlist remembered at launch; <code>.m3u8</code> playlists; subtitles</td><td>✓</td><td>✓</td></tr>
     <tr><td>Gapless playback between separate album files</td><td>✓</td><td>— (cue sheet tracks are gapless)</td></tr>
@@ -433,7 +433,7 @@
   <ul>
     <li><b>Dolby Digital bitrate</b>: 384, 448 (DVD) or <b>640 kb/s</b> (Blu-ray, best). <b>DTS bitrate</b>: 1509 (full rate, best) or 754 kb/s.</li>
     <li><b>Pass native … tracks through untouched</b>: leave it on, so Dolby Digital (and DTS) tracks reach the amp exactly as they are in the file.
-      Turn it off only if you want bass/treble boost applied to those tracks too, which needs them decoded and re-encoded.</li>
+      Turn it off only if you want loudness compensation applied to those tracks too, which needs them decoded and re-encoded.</li>
     <li><b>Also encode stereo sources</b>: sends stereo as Dolby Digital 2.0 as well. Turn it on if your amp drops the first
       second of sound when it switches between PCM and Dolby Digital. (Greyed out while upmix is on, as stereo is then encoded anyway.)</li>
   </ul>
@@ -447,7 +447,7 @@
     <span class="badge">DOLBY DIGITAL · UPMIX</span>.</p>
   <div class="cols">
     <figure><img src="images/settings-upmix.png" alt="Settings: stereo upmix">
-      <figcaption>Figure 8 — Stereo Upmix and Tone settings.</figcaption></figure>
+      <figcaption>Figure 8 — Stereo Upmix and Loudness settings.</figcaption></figure>
     <div>
       <table>
         <tr><th>Mode</th><th>Sound</th></tr>
@@ -471,13 +471,15 @@
       <i>Rear high-cut</i> (soften the rears so they sound like the room rather than extra speakers).</li>
   </ul>
 
-  <h3>Tone <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(Windows 1.4; coming to macOS)</span></h3>
-  <figure class="half"><img src="images/settings-tone.png" alt="Settings: tone">
-    <figcaption>Figure 9 — Bass and treble boost.</figcaption></figure>
-  <p><b>Bass boost</b> (100&nbsp;Hz) and <b>Treble boost</b> (6&nbsp;kHz) each go up to +12&nbsp;dB. Turn both up when listening
-    quietly: at low volume the ear loses bass first, and treble too. A limiter stops the boost from distorting. The boost works on
-    everything the player decodes: stereo, upmixed stereo and native 5.1/7.1. It can't change tracks that pass through untouched
-    as Dolby Digital or DTS, unless you turn passthrough off.</p>
+  <h3>Loudness <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.5; replaces the bass and treble boost)</span></h3>
+  <p>At low volume the ear loses bass first, and treble to a lesser extent (the ISO&nbsp;226 equal-loudness contours, the modern
+    Fletcher-Munson curves). Switch <b>Loudness compensation</b> on, set <b>Listening level</b> to roughly how loud it is at your
+    ears (10&ndash;120&nbsp;dB SPL) and <b>Reference level</b> to the level the material was balanced at (about 83&nbsp;dB for cinema;
+    lower for much music), and the filter puts back what the ear is missing. Listening equal to reference does nothing.
+    <b>Strength</b> scales the correction and <b>Max boost / cut</b> limits it. <b>Keep overall level</b> soft-limits peaks instead of
+    lowering the volume by the largest boost. It works on everything the player decodes: stereo, upmixed stereo and native 5.1/7.1.
+    It can't change tracks that pass through untouched as Dolby Digital or DTS, unless you turn passthrough off.
+    <i>(The screenshot above still shows the old tone sliders until the manual is rebuilt.)</i></p>
 
   <h3>Visualiser and Sync</h3>
   <figure class="half"><img src="images/settings-sync.png" alt="Settings: visualiser and sync">

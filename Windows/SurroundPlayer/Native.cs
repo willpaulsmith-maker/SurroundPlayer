@@ -107,11 +107,19 @@ internal static unsafe class Native
         public int enabled, include_video;
         public float surround_db, center, width, lfe_db;
         public int crossover_hz, lfe_move;
-        public float bass_db, rear_delay_ms;
+        public float bass_db /* unused since 1.5.0 */, rear_delay_ms;
         public int rear_highcut_hz;
-        public float treble_db;
+        public float treble_db; // unused since 1.5.0
     }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_upmix(IntPtr p, ref PCUpmix u);
+
+    // ISO 226 loudness compensation (mirrors PCLoudness in playercore.h)
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PCLoudness
+    {
+        public int enabled, listen_db, ref_db, strength_pct, limit_db, extrapolate, keep_level;
+    }
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_loudness(IntPtr p, ref PCLoudness l);
 
     // gapless playback
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_next(IntPtr p,

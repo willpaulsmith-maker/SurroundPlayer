@@ -31,8 +31,14 @@ public sealed class Settings
     public double upmixLfeDb { get; set; } = -6;         // -40 = no LFE
     public int upmixCrossoverHz { get; set; } = 100;
     public bool upmixLfeMove { get; set; } = false;      // false copy bass to the sub, true move it
-    public double upmixBassDb { get; set; } = 0;         // tone (bass + treble boost): not part of the presets,
-    public double upmixTrebleDb { get; set; } = 0;       // and it applies to everything decoded, upmixed or not
+    // ISO 226 loudness compensation (replaced the bass/treble tone boost in 1.5.0)
+    public bool loudEnabled { get; set; } = false;
+    public int loudListenDb { get; set; } = 60;          // 10..120 dB SPL at your ears
+    public int loudRefDb { get; set; } = 83;             // 10..120: level at which no correction is needed
+    public int loudStrengthPct { get; set; } = 100;
+    public int loudLimitDb { get; set; } = 15;           // 3..30
+    public bool loudExtrapolate { get; set; } = true;
+    public bool loudKeepLevel { get; set; } = true;      // soft-limit peaks instead of lowering the volume
     public double upmixRearDelayMs { get; set; } = 10;
     public int upmixRearHighcutHz { get; set; } = 7000;  // 0 = off
     public UpmixValues? upmixCustom { get; set; }        // the Custom profile, kept while a preset is chosen

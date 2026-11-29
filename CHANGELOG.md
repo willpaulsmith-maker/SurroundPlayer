@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.5.0] — 2026-11-29 (Windows and Mac; neither app built where this was written)
+
+### Changed
+- **Tone (bass and treble boost) is replaced by ISO 226 loudness compensation**
+  (Settings ▸ Loudness). Listening level and reference level (10–120 dB SPL), strength,
+  max boost/cut, "keep overall level" (soft-limit peaks instead of lowering the volume) and
+  "extend beyond 20–90 phon". A cascade of 29 third-octave peaking filters fitted to the
+  ISO 226:2003 contours runs on the finished output of every decoded path (stereo, upmixed
+  stereo, native 5.1/7.1; PCM, Dolby Digital, DTS), live and ramped, so there's no click. Off,
+  or listening = reference, is bit-for-bit untouched. Passed-through tracks can't be changed.
+  Same maths as the Windows APO in iso226-loudness-eq and Surround Bridge 1.4.0.
+- Old `upmixBassDb` / `upmixTrebleDb` settings are ignored; the engine struct fields stay (always 0).
+- Engine: `pc_loudness.c/.h`, `pc_player_set_loudness`; `pcdump --loudness k=v,... --loud-toggle-ms N`.
+  `regress.sh` "Tone" tests became "Loudness" tests.
+- Not verified: the WinUI and SwiftUI changes were written without a Windows or Mac build.
+
 ## [1.4.0] — 2026-11-23 (Windows; the Mac code is updated but not yet built)
 
 ### Added
