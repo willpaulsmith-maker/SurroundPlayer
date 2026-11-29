@@ -1,0 +1,43 @@
+# Surround Player releases
+
+Downloads only; the source is on [`main`](https://github.com/willpaulsmith-maker/SurroundPlayer/tree/main). Newest first.
+The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using it
+(also on main: [Surround_Player_Manual.pdf](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/docs/Surround_Player_Manual.pdf)).
+
+## Windows
+
+| File | Version | Size | SHA-256 |
+|---|---|---|---|
+| **[Windows/SurroundPlayer-1.5.0-windows-x64.exe](Windows/SurroundPlayer-1.5.0-windows-x64.exe)** (latest) | 1.5.0 | 73 MB | `58b83359817d9a0872ad77009f24a2bb8d358827c5b4d550bc63c5f222614533` |
+| [Windows/SurroundPlayer-1.4.0-windows-x64.exe](Windows/SurroundPlayer-1.4.0-windows-x64.exe) | 1.4.0 | 73 MB | `6e46045e3c90a696b1ff2e4b822a3e201c02299640d99dae7ab12edeae00a978` |
+| [Windows/SurroundPlayer-1.3.4-windows-x64.exe](Windows/SurroundPlayer-1.3.4-windows-x64.exe) | 1.3.4 | 73 MB | `4ce4adf87d66367ec8bc281ac32da1cd7a026b050a7ec1eb9f2857728b71115c` |
+| [Windows/SurroundPlayer-1.3.3-windows-x64.exe](Windows/SurroundPlayer-1.3.3-windows-x64.exe) | 1.3.3 | 73 MB | `f448fb3172292602d79cdd69b694c5616e3e6d01e849f0e8bb66ed7d80843344` |
+| [Windows/SurroundPlayer-1.3.1-windows-x64.exe](Windows/SurroundPlayer-1.3.1-windows-x64.exe) | 1.3.1 | 73 MB | `6abb4c2277d0d1e5e6d3eab6f1b6ea49cab4306287be3ddbef46fe45cc4e25f4` |
+| [Windows/SurroundPlayer-1.3.0-windows-x64.exe](Windows/SurroundPlayer-1.3.0-windows-x64.exe) | 1.3.0 | 73 MB | `97f9ad58009f4e59cb9cfe8e4df8cbe33d426a9c286eb0fcde61cf1330483e8d` |
+| [Windows/SurroundPlayer-1.2.9-windows-x64.exe](Windows/SurroundPlayer-1.2.9-windows-x64.exe) | 1.2.9 | 73 MB | `74e6eb976bd579b5e6a1f957a9ca3ca5f0e7d6b502d8850f83274ece2ef89676` |
+| [Windows/SurroundPlayer-1.2.8-windows-x64.exe](Windows/SurroundPlayer-1.2.8-windows-x64.exe) | 1.2.8 | 73 MB | `6dfe4e108091da3d2470473f215dbd3833e94c9d183723090b8f63a5fbef3a23` |
+| [Windows/SurroundPlayer-1.2.7-windows-x64.exe](Windows/SurroundPlayer-1.2.7-windows-x64.exe) | 1.2.7 | 73 MB | `9ca224363931596647d4e532baced224e12a4a0f6712c1f47c68fb11cee2b00e` |
+| [Windows/SurroundPlayer-1.2.6-windows-x64.exe](Windows/SurroundPlayer-1.2.6-windows-x64.exe) | 1.2.6 | 73 MB | `5368fcba8143ca617992f7523cb58f603e0702c36f47acbd9c79723c7e2c9e7b` |
+| [Windows/SurroundPlayer-1.2.5-windows-x64.exe](Windows/SurroundPlayer-1.2.5-windows-x64.exe) | 1.2.5 | 73 MB | `d003f4e38810bc48c3fc46739fded987e27ad67ad3e88363b0c29ccfd07a8270` |
+| [Windows/SurroundPlayer-1.2.4-windows-x64.exe](Windows/SurroundPlayer-1.2.4-windows-x64.exe) | 1.2.4 | 73 MB | `0956569c22d7f34f1cb0beabc2f1e713a611cb171f0510dd9fa8180934c82c6f` |
+| [Windows/SurroundPlayer-1.2.3-windows-x64.exe](Windows/SurroundPlayer-1.2.3-windows-x64.exe) | 1.2.3 | 73 MB | `2097dcb6411e1e09551cc3f303c29a722807f806ba06458175fa25f511200073` |
+| [Windows/SurroundPlayer-1.2.2-windows-x64.exe](Windows/SurroundPlayer-1.2.2-windows-x64.exe) | 1.2.2 | 73 MB | `d4ca907da5f36ba55617b482bb2f52d45a6eaec4c13b49306fb218bae42ebb5f` |
+| [Windows/SurroundPlayer-1.2.1-windows-x64.exe](Windows/SurroundPlayer-1.2.1-windows-x64.exe) | 1.2.1 | 73 MB | `60824a671c5ac38c4c79c3bd1be7a545b5163ea56e38a394a8c2d6ed698d80b3` |
+| [Windows/SurroundPlayer-1.2.0-windows-x64.exe](Windows/SurroundPlayer-1.2.0-windows-x64.exe) | 1.2.0 | 73 MB | `a8a13c3526d456de21004fc98f339bfc8ec955d9952305e73d3ce65d1901d26d` |
+| [Windows/SurroundPlayer-1.1.0-windows-x64.exe](Windows/SurroundPlayer-1.1.0-windows-x64.exe) | 1.1.0 | 73 MB | `e90fbebc9ffc91cc54623f32821f646408c6f860fd4c6314d22106c1f90c4b42` |
+
+Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
+**More info** → **Run anyway**. Latest Windows build from main db346e4.
+See the [README](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/README.md) and the [changelog](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/CHANGELOG.md).
+
+## macOS
+
+| File | Version | Size | SHA-256 |
+|---|---|---|---|
+| **[macOS/SurroundPlayer-1.3.2-universal.zip](macOS/SurroundPlayer-1.3.2-universal.zip)** (latest) | 1.3.2 | 18 MB | `4e9b141b0801e66166b6098a0fdd65e70279e5e0da3a962ac1a050070579acc2` |
+| [macOS/SurroundPlayer-1.3.0-universal.zip](macOS/SurroundPlayer-1.3.0-universal.zip) | 1.3.0 | 18 MB | `e5971bd27bb1a1a7d2fcf87d0f44422d77365bce3b0293cbee16aa9ef8710229` |
+| [macOS/SurroundPlayer-1.2.7-universal.zip](macOS/SurroundPlayer-1.2.7-universal.zip) | 1.2.7 | 18 MB | `b7aeec257567d6b99e750dbd8a411ac7d72f2eb013e0e8f4cea72c2f2226e159` |
+| [macOS/SurroundPlayer-1.2.1-universal.zip](macOS/SurroundPlayer-1.2.1-universal.zip) | 1.2.1 | 17 MB | `272756b9cf4462da37e1b35b53a0c962c5373a8128c5588fe9e38621b3d81a21` |
+
+Not signed by a registered developer yet: the first time, right-click it in Finder → **Open** → **Open**.
+macOS builds are made on a Mac (see the README), so they can lag behind Windows.
