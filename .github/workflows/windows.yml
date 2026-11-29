@@ -1,0 +1,78 @@
+# Builds the Windows app on GitHub's Windows runners (Visual Studio 2022 with clang-cl, MSYS2,
+# .NET 8, internet access for ffmpeg.org and NuGet) and uploads the single-file exe.
+# A pushed tag vX.Y.Z also publishes it as a GitHub release (notes: the top CHANGELOG section).
+# Run by hand from the Actions tab (workflow_dispatch) or on every push to main.
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # creating the release on a tag
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    env:
+      MSYS2_ROOT: C:\msys64
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # MSYS2 is preinstalled at C:\msys64; build_ffmpeg_win.sh needs these tools from it
+      - name: MSYS2 tools
+        shell: pwsh
+        run: |
+          & C:\msys64\usr\bin\bash.exe -lc "pacman -S --noconfirm --needed make nasm patch diffutils pkgconf"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # FFmpeg takes ~15-25 min; cached until its script or patches change
+      - name: FFmpeg cache
+        id: ffcache
+        uses: actions/cache@v4
+        with:
+          path: vendor/ffmpeg/windows-x64
+          key: ffmpeg-win-${{ hashFiles('scripts/build_ffmpeg_win.sh', 'patches/ffmpeg/*.patch') }}
+
+      - name: Build FFmpeg
+        if: steps.ffcache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build_ffmpeg_win.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Build and package the app
+        shell: pwsh
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build_win.ps1 -Package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-ChildItem build\*.exe | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SurroundPlayer-windows-x64
+          path: build/*.exe
+          if-no-files-found: error
+
+      - name: Publish the release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # notes: the CHANGELOG's first "## " section
+          awk '/^## /{n++} n==1' CHANGELOG.md > notes.md
+          tag="${GITHUB_REF_NAME}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" build/*.exe --clobber
+          else
+            gh release create "$tag" build/*.exe --title "Surround Player ${tag#v}" --notes-file notes.md --latest
+          fi
