@@ -8,7 +8,7 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[Windows/SurroundPlayer-1.5.0-windows-x64.exe](Windows/SurroundPlayer-1.5.0-windows-x64.exe)** (latest) | 1.5.0 | 73 MB | `89e17e8e98c21e1ab6ab91da9d54a075dc6eed750d08fd190448071e5ea07271` |
+| **[Windows/SurroundPlayer-1.5.0-windows-x64.exe](Windows/SurroundPlayer-1.5.0-windows-x64.exe)** (latest) | 1.5.0 | 73 MB | `6b559e4b09d775085a31692e4e31d954ec5dd37bbd2169c65ac4ddd90b25343a` |
 | [Windows/SurroundPlayer-1.4.0-windows-x64.exe](Windows/SurroundPlayer-1.4.0-windows-x64.exe) | 1.4.0 | 73 MB | `6e46045e3c90a696b1ff2e4b822a3e201c02299640d99dae7ab12edeae00a978` |
 | [Windows/SurroundPlayer-1.3.4-windows-x64.exe](Windows/SurroundPlayer-1.3.4-windows-x64.exe) | 1.3.4 | 73 MB | `4ce4adf87d66367ec8bc281ac32da1cd7a026b050a7ec1eb9f2857728b71115c` |
 | [Windows/SurroundPlayer-1.3.3-windows-x64.exe](Windows/SurroundPlayer-1.3.3-windows-x64.exe) | 1.3.3 | 73 MB | `f448fb3172292602d79cdd69b694c5616e3e6d01e849f0e8bb66ed7d80843344` |
@@ -27,7 +27,7 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 | [Windows/SurroundPlayer-1.1.0-windows-x64.exe](Windows/SurroundPlayer-1.1.0-windows-x64.exe) | 1.1.0 | 73 MB | `e90fbebc9ffc91cc54623f32821f646408c6f860fd4c6314d22106c1f90c4b42` |
 
 Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
-**More info** → **Run anyway**. Latest Windows build from main 0d62287.
+**More info** → **Run anyway**. Latest Windows build from main 11b59be.
 See the [README](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/README.md) and the [changelog](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/CHANGELOG.md).
 
 ## macOS
