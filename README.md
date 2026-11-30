@@ -8,7 +8,8 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[Windows/SurroundPlayer-1.5.5-windows-x64.exe](Windows/SurroundPlayer-1.5.5-windows-x64.exe)** (latest) | 1.5.5 | 73 MB | `4c363701fe80609d465209bbf55105274bec0177a8fbebac348094f41bb3edb2` |
+| **[Windows/SurroundPlayer-Setup-1.5.5-windows-x64.exe](Windows/SurroundPlayer-Setup-1.5.5-windows-x64.exe)** (latest) | 1.5.5 | 67 MB | `b930d774960e00b2e8edd8c4891e517cbda293e4a5442077a46c8a68f41b9a28` |
+| **[Windows/SurroundPlayer-1.5.5-windows-x64.exe](Windows/SurroundPlayer-1.5.5-windows-x64.exe)** (latest) | 1.5.5 | 73 MB | `207d2c85cf8badcf7e28588884a29d005a4298cae165a7f774caf1eecb98c697` |
 | [Windows/SurroundPlayer-1.5.4-windows-x64.exe](Windows/SurroundPlayer-1.5.4-windows-x64.exe) | 1.5.4 | 73 MB | `01a17befef333e131aa975987277afeb56300f5e84f149f3166b9d52f51698b0` |
 | [Windows/SurroundPlayer-1.5.3-windows-x64.exe](Windows/SurroundPlayer-1.5.3-windows-x64.exe) | 1.5.3 | 73 MB | `a219cbd0374d4c4a108f5d920c076f9dd6d4c5c31f691f9c6e86439ba1e63075` |
 | [Windows/SurroundPlayer-1.5.2-windows-x64.exe](Windows/SurroundPlayer-1.5.2-windows-x64.exe) | 1.5.2 | 73 MB | `9191c6fe406597afed17a2859127dc4197b545f587af60dace1b485508b420ff` |
@@ -31,8 +32,10 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 | [Windows/SurroundPlayer-1.2.0-windows-x64.exe](Windows/SurroundPlayer-1.2.0-windows-x64.exe) | 1.2.0 | 73 MB | `a8a13c3526d456de21004fc98f339bfc8ec955d9952305e73d3ce65d1901d26d` |
 | [Windows/SurroundPlayer-1.1.0-windows-x64.exe](Windows/SurroundPlayer-1.1.0-windows-x64.exe) | 1.1.0 | 73 MB | `e90fbebc9ffc91cc54623f32821f646408c6f860fd4c6314d22106c1f90c4b42` |
 
-Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
-**More info** → **Run anyway**.
+Windows 10/11, 64-bit. **`…-Setup-…exe`** installs it (Start menu, desktop shortcut, *Open with* for
+music and video files, an uninstaller in Settings ▸ Apps; no administrator rights needed). The plain
+`…-windows-x64.exe` runs as it is, without installing. Neither is code-signed yet: if SmartScreen
+warns, **More info** → **Run anyway**.
 See the [README](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/README.md) and the [changelog](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main/CHANGELOG.md).
 
 ## macOS
