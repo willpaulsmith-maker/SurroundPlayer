@@ -88,6 +88,16 @@ struct SettingsView: View {
 
             Section {
                 HStack {
+                    Slider(value: $model.artworkScale, in: 1...3, step: 0.25) { Text("Album art size") }
+                    Text(String(format: "%gx", model.artworkScale)).monospacedDigit().frame(width: 64, alignment: .trailing)
+                }
+                Text("How big the album cover is shown when there's no video or visualiser: 1x (the usual size) to 3x. It never grows past what fits in the window.")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } header: { Text("Album art") }
+
+            Section {
+                HStack {
                     Slider(value: $model.avOffsetMs, in: -500...1000, step: 10) { Text("Audio latency") }
                     Text("\(Int(model.avOffsetMs)) ms").monospacedDigit().frame(width: 64, alignment: .trailing)
                 }

@@ -86,6 +86,21 @@ public sealed class SettingsDialog : ContentDialog
             "A MilkDrop-style feedback visualiser that reacts to the audio actually leaving the speakers. When on, it also " +
             "replaces the picture of files with a video track. Keys: V toggle, ] / [ next / previous preset, L lock preset, " +
             "F full screen."));
+        panel.Children.Add(Section("Album Art"));
+        var artLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 64, TextAlignment = TextAlignment.Right };
+        var artSlider = new Slider { Header = "Album art size", Minimum = 1, Maximum = 3, StepFrequency = 0.25, IsThumbToolTipEnabled = false,
+                                     Value = _m.ArtworkScale };
+        artLabel.Text = $"{_m.ArtworkScale:0.##}x";
+        artSlider.ValueChanged += (_, e) => { _m.ArtworkScale = e.NewValue; artLabel.Text = $"{_m.ArtworkScale:0.##}x"; };
+        var artRow = new Grid { ColumnSpacing = 8 };
+        artRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        artRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        artRow.Children.Add(artSlider);
+        Grid.SetColumn(artLabel, 1);
+        artRow.Children.Add(artLabel);
+        panel.Children.Add(artRow);
+        panel.Children.Add(Note("How big the album cover is shown when there's no video or visualiser: 1x (the usual size) " +
+                                "to 3x. It never grows past what fits in the window."));
         panel.Children.Add(Section("Sync"));
         var lat = new Grid { ColumnSpacing = 8 };
         lat.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

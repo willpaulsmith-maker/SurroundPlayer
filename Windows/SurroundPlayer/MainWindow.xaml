@@ -92,7 +92,7 @@
                         </Border>
                     </Grid>
                     <StackPanel x:Name="NowPlaying" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="16" Padding="32">
-                        <Grid Width="320" Height="320" HorizontalAlignment="Center">
+                        <Grid x:Name="ArtBox" Width="320" Height="320" HorizontalAlignment="Center">
                             <Border x:Name="ArtPlaceholder" CornerRadius="16" Background="#10FFFFFF">
                                 <FontIcon x:Name="ArtGlyph" Glyph="&#xE7F5;" FontSize="64" Foreground="#59FFFFFF" />
                             </Border>

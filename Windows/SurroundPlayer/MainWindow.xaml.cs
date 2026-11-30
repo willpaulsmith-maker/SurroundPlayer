@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window
     {
         DebugTrace.Log("window: xaml");
         InitializeComponent();
+        if (NowPlaying.Parent is FrameworkElement artStage) artStage.SizeChanged += (_, _) => SizeArtwork();
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
 
@@ -163,6 +164,7 @@ public sealed partial class MainWindow : Window
                 ErrorBanner.Visibility = string.IsNullOrEmpty(Model.ErrorMessage) ? Visibility.Collapsed : Visibility.Visible;
                 break;
             case nameof(PlayerModel.Artwork): UpdateArtwork(); break;
+            case nameof(PlayerModel.ArtworkScale): SizeArtwork(); break;
             case nameof(PlayerModel.IsScanning): UpdateCounts(); break;
             case nameof(PlayerModel.SelectedDevice): UpdateDeviceButton(); break;
             case nameof(PlayerModel.AudioTracks):
@@ -204,6 +206,7 @@ public sealed partial class MainWindow : Window
         UpdateInfo();
         UpdatePosition();
         UpdateArtwork();
+        SizeArtwork();
         UpdateDeviceButton();
         RefreshPlaylistView();
     }
@@ -250,6 +253,16 @@ public sealed partial class MainWindow : Window
         PositionSlider.Value = Math.Min(Model.Position, PositionSlider.Maximum);
         _updatingSlider = false;
         PositionText.Text = TimeString(Model.Position);
+    }
+
+    /// The album art's box: 320 px times Settings' album art size (1x-3x), shrunk to fit the stage
+    /// (title and controls included) but never below the old fixed 320 px.
+    private void SizeArtwork()
+    {
+        double want = 320 * Model.ArtworkScale;
+        if (NowPlaying.Parent is FrameworkElement stage && stage.ActualWidth > 0 && stage.ActualHeight > 0)
+            want = Math.Max(Math.Min(want, Math.Min(stage.ActualWidth - 64, stage.ActualHeight - 220)), 320);
+        ArtBox.Width = ArtBox.Height = want;
     }
 
     private async void UpdateArtwork()

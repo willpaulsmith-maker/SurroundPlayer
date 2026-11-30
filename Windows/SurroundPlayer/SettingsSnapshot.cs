@@ -53,14 +53,14 @@ internal static class SettingsSnapshot
         }
         panel.Children.Clear();
 
-        // the files the manual uses; Visualiser and Sync go into one picture, as before
+        // the files the manual uses; Visualiser, Album Art and Sync go into one picture
         var shots = new (string File, string[] Sections)[]
         {
             ("settings-device", new[] { "Audio Device" }),
             ("settings-surround", new[] { "Surround" }),
             ("settings-upmix", new[] { "Stereo Upmix" }),
             ("settings-loudness", new[] { "Loudness" }),
-            ("settings-sync", new[] { "Visualiser", "Sync" }),
+            ("settings-sync", new[] { "Visualiser", "Album Art", "Sync" }),
         };
         foreach (var (file, sections) in shots)
         {

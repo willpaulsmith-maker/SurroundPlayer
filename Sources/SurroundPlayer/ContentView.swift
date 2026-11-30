@@ -159,7 +159,7 @@ struct NowPlayingArt: View {
                     .aspectRatio(1, contentMode: .fit)
                 }
             }
-            .frame(maxWidth: 320, maxHeight: 320)
+            .frame(maxWidth: 320 * model.artworkScale, maxHeight: 320 * model.artworkScale)   // Settings: album art size
             .shadow(radius: 20)
             if model.title.isEmpty {
                 Text("Drop music or video files here")

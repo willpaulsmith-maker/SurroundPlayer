@@ -442,7 +442,7 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
     `upmixCenter`, `upmixWidth`, `upmixLfeDb`, `upmixCrossoverHz`, `upmixLfeMove`,
     `upmixRearDelayMs`, `upmixRearHighcutHz`, `upmixLastMode` (what U turns back on).
   - Tone: `upmixBassDb`, `upmixTrebleDb` (not part of the presets).
-  - Other: `avOffsetMs`, `visualizerEnabled`, `subtitleLanguage` ("" = the file's default
+  - Other: `avOffsetMs`, `visualizerEnabled`, `artworkScale` (1..3, album art size; 1.5.1), `subtitleLanguage` ("" = the file's default
     track, "off", "*", or a 2-letter code; set when the user picks a track).
   - `recentFiles`: File > Open Recent, newest first, at most 10 paths. It records what the user
     opened (files, folders or cue sheets, via Open…, drops, Finder), in `PlayerModel.add`

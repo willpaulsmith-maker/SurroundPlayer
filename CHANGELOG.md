@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1] — 2026-11-30 (Windows and Mac)
+
+### Added
+- **Album art size** (Settings ▸ Album Art): show the album cover from 1× (the usual 320 px) up
+  to 3×, in quarter steps. It never grows past what fits in the window, and it's remembered
+  (`artworkScale` in settings.json on Windows, in the app's preferences on the Mac).
+
 ## [1.5.0] — 2026-11-29 (Windows and Mac; neither app built where this was written)
 
 ### Changed
