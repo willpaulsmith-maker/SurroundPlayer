@@ -651,7 +651,6 @@ void pcad_close(PCAudioDevice *d) {
     free(d);
 }
 
-#endif
 
 int pcad_exclusive_allowed(const char *uid) {
     int ok = 1;
@@ -667,3 +666,5 @@ int pcad_exclusive_allowed(const char *uid) {
     RELEASE(d);
     return ok;
 }
+
+#endif

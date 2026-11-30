@@ -18,6 +18,6 @@ int pcad_list(PCDevice *out, int max) { (void)out; (void)max; return 0; }
 void pcad_set_change_callback(PCDeviceChangeCallback cb, void *ctx) { (void)cb; (void)ctx; }
 int pcad_lost(PCAudioDevice *d) { (void)d; return 0; }
 
-#endif
-
 int pcad_exclusive_allowed(const char *uid) { (void)uid; return 1; }
+
+#endif
