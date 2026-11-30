@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window
     {
         DebugTrace.Log("window: xaml");
         InitializeComponent();
-        if (NowPlaying.Parent is FrameworkElement artStage) artStage.SizeChanged += (_, _) => SizeArtwork();
+        Stage.SizeChanged += (_, _) => SizeArtwork();
         var icon = Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico");
         if (File.Exists(icon)) AppWindow.SetIcon(icon);
 
@@ -255,18 +255,41 @@ public sealed partial class MainWindow : Window
         PositionText.Text = TimeString(Model.Position);
     }
 
-    /// The album art's box: 320 px times Settings' album art size (1x-4x), shrunk to fit the stage
-    /// (title and controls included) but never below the old fixed 320 px.
+    /// The album art's box: 320 px times Settings' album art size (1x-4x), shrunk to what the stage
+    /// has room for (its size minus the panel's padding and the title lines under the cover), but
+    /// never below the old fixed 320 px. Runs after the next layout pass, when those sizes are real:
+    /// computing it straight away (1.5.1-1.5.3) used stale sizes and a guessed allowance for the
+    /// text, so a new size only looked right after a restart.
     private void SizeArtwork()
     {
-        double want = 320 * Model.ArtworkScale;
-        if (NowPlaying.Parent is FrameworkElement stage && stage.ActualWidth > 0 && stage.ActualHeight > 0)
-            want = Math.Max(Math.Min(want, Math.Min(stage.ActualWidth - 64, stage.ActualHeight - 220)), 320);
-        ArtBox.Width = ArtBox.Height = want;
-        // A BitmapImage without DecodePixelWidth is decoded at the size its Image had when it loaded,
-        // so a cover loaded at 1x stayed a blurry 320 px picture when the box grew (only a restart
-        // fixed it). Decode again whenever the box gets bigger than the last decode.
-        if (want > _artDecodedFor + 1) UpdateArtwork();
+        if (_artQueued) return;
+        _artQueued = true;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            _artQueued = false;
+            ApplyArtworkSize();
+        });
+    }
+
+    private bool _artQueued;
+
+    private void ApplyArtworkSize()
+    {
+        double want = 320 * Model.ArtworkScale, size = want;
+        double sw = Stage.ActualWidth, sh = Stage.ActualHeight, reserve = 0;
+        if (sw > 0 && sh > 0)
+        {
+            reserve = NowPlaying.ActualHeight > 0 && ArtBox.ActualHeight > 0
+                ? NowPlaying.ActualHeight - ArtBox.ActualHeight   // padding + spacing + title lines, as laid out
+                : 160;
+            double fit = Math.Min(sw - NowPlaying.Padding.Left - NowPlaying.Padding.Right, sh - reserve);
+            size = Math.Max(Math.Min(want, fit), 320);
+        }
+        size = Math.Floor(size);
+        if (Math.Abs(ArtBox.Width - size) >= 1) ArtBox.Width = ArtBox.Height = size;
+        DebugTrace.Log($"art: scale {Model.ArtworkScale} want {want} stage {sw:0}x{sh:0} reserve {reserve:0} -> {size} (decoded for {_artDecodedFor:0})");
+        // a cover decoded for a smaller box would look soft: decode it again at the new size
+        if (size > _artDecodedFor + 1) UpdateArtwork();
     }
 
     private double _artDecodedFor;   // box size (DIPs) the current cover was decoded for
@@ -277,7 +300,7 @@ public sealed partial class MainWindow : Window
         if (bytes == null) { ArtImage.Source = null; ArtPlaceholder.Visibility = Visibility.Visible; return; }
         try
         {
-            double box = ArtBox.Width > 0 ? ArtBox.Width : 320;
+            double box = Math.Max(ArtBox.Width > 0 ? ArtBox.Width : 320, 320);
             double scale = Content?.XamlRoot?.RasterizationScale ?? 1.0;
             // explicit decode size: the box in physical pixels (never the size the Image happens to have now)
             var bmp = new BitmapImage { DecodePixelType = DecodePixelType.Physical, DecodePixelWidth = (int)Math.Ceiling(box * scale) };
@@ -485,6 +508,7 @@ public sealed partial class MainWindow : Window
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
         await new SettingsDialog(Model, Root.XamlRoot).ShowAsync();
+        SizeArtwork();   // the album art size may have changed
         FocusPlayer();
     }
 

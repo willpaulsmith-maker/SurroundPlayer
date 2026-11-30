@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.4] — 2026-11-30 (Windows)
+
+### Fixed
+- **Album art size, again:** a new size still only looked right after restarting the app. The
+  cover's box was sized straight away, from stale stage sizes and a guessed allowance for the
+  title lines; it's now sized after the next layout pass from the real sizes, again when the
+  Settings dialog closes, and the cover is decoded again whenever it grows. With
+  `SURROUND_DEBUG=<file>` each resize is logged (`art: ...`).
+
 ## [1.5.3] — 2026-11-30 (Windows and Mac)
 
 ### Fixed
