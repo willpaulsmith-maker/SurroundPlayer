@@ -22,7 +22,10 @@ docs; this file is the context for continuing development.
   message also puts the exe + manual on the `releases` branch; a `v*` tag makes a GitHub release. The WinUI build
   compiles. `SurroundPlayer.exe --settings-snapshot <dir>` (needs `SURROUND_DATA_DIR`, `SettingsSnapshot.cs`) renders
   the Settings dialog's sections to PNG, loudness on; `make_manual.ps1 -App <exe>` uses it for the settings-*.png pictures.
-- **Unverified:** WinUI and SwiftUI changes written without a Windows/Mac build. Core built with gcc against
+- **macOS CI (2026-11-30):** `.github/workflows/macos.yml` (macos-15) builds FFmpeg for both archs (cached) and the
+  universal app (`build_app.sh`), runs check_portable + regress.sh (ALL PASSED there, upmix latency included: its
+  failure here was the Linux FFmpeg 6.1) and publishes the universal zip to releases/macOS on the publish tag.
+- **Unverified (history):** WinUI and SwiftUI changes written without a Windows/Mac build (both now compile in CI). Core built with gcc against
   FFmpeg 6.1 + a compat shim; regress.sh passes except "upmix latency" (50050 vs 50048), which also fails on the
   unmodified code with that FFmpeg. The manual's tone screenshot is stale.
 - Older "Tone" notes below are history.
