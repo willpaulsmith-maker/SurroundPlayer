@@ -88,10 +88,10 @@ struct SettingsView: View {
 
             Section {
                 HStack {
-                    Slider(value: $model.artworkScale, in: 1...10, step: 0.25) { Text("Album art size") }
+                    Slider(value: $model.artworkScale, in: 1...4, step: 0.25) { Text("Album art size") }
                     Text(String(format: "%gx", model.artworkScale)).monospacedDigit().frame(width: 64, alignment: .trailing)
                 }
-                Text("How big the album cover is shown when there's no video or visualiser: 1x (the usual size) to 10x. It never grows past what fits in the window, so the top of the range fills the stage.")
+                Text("How big the album cover is shown when there's no video or visualiser: 1x (the usual size) to 4x. It never grows past what fits in the window.")
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } header: { Text("Album art") }

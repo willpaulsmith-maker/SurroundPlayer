@@ -339,13 +339,13 @@ public sealed partial class PlayerModel : Observable
 
     public bool ShowsVisualizer => VisualizerEnabled && Current != null;
 
-    /// Size of the album art on the stage, 1x (320 px) to 10x, in quarter steps; kept in settings.json.
+    /// Size of the album art on the stage, 1x (320 px) to 4x, in quarter steps; kept in settings.json.
     public double ArtworkScale
     {
-        get => Math.Clamp(_settings.artworkScale, 1.0, 10.0);
+        get => Math.Clamp(_settings.artworkScale, 1.0, 4.0);
         set
         {
-            var v = Math.Clamp(Math.Round(value * 4) / 4, 1.0, 10.0);
+            var v = Math.Clamp(Math.Round(value * 4) / 4, 1.0, 4.0);
             if (_settings.artworkScale == v) return;
             _settings.artworkScale = v;
             _settings.Save();

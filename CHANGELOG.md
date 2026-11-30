@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.3] — 2026-11-30 (Windows and Mac)
+
+### Fixed
+- **Album art size now applies straight away** on Windows. The cover was decoded at the size it
+  first appeared at, so making it bigger only stretched a small picture until the app was
+  restarted; it's now decoded again whenever its box grows.
+
+### Changed
+- The album art size goes from 1× to **4×** (was up to 10×).
+
 ## [1.5.2] — 2026-11-30 (Windows and Mac)
 
 ### Changed

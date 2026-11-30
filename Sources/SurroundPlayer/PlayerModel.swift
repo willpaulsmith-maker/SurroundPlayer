@@ -164,8 +164,8 @@ final class PlayerModel: ObservableObject {
         }
     }
     @Published var visPresetName = ""
-    /// Size of the album art on the stage, 1x (320 pt) to 10x; it still shrinks to fit the window.
-    @Published var artworkScale: Double = min(10, max(1, defaults.object(forKey: "artworkScale") as? Double ?? 1)) {
+    /// Size of the album art on the stage, 1x (320 pt) to 4x; it still shrinks to fit the window.
+    @Published var artworkScale: Double = min(4, max(1, defaults.object(forKey: "artworkScale") as? Double ?? 1)) {
         didSet { Self.defaults.set(artworkScale, forKey: "artworkScale") }
     }
     @Published var visPresetChanges = 0

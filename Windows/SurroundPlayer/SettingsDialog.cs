@@ -88,7 +88,7 @@ public sealed class SettingsDialog : ContentDialog
             "F full screen."));
         panel.Children.Add(Section("Album Art"));
         var artLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 64, TextAlignment = TextAlignment.Right };
-        var artSlider = new Slider { Header = "Album art size", Minimum = 1, Maximum = 10, StepFrequency = 0.25, IsThumbToolTipEnabled = false,
+        var artSlider = new Slider { Header = "Album art size", Minimum = 1, Maximum = 4, StepFrequency = 0.25, IsThumbToolTipEnabled = false,
                                      Value = _m.ArtworkScale };
         artLabel.Text = $"{_m.ArtworkScale:0.##}x";
         artSlider.ValueChanged += (_, e) => { _m.ArtworkScale = e.NewValue; artLabel.Text = $"{_m.ArtworkScale:0.##}x"; };
@@ -100,7 +100,7 @@ public sealed class SettingsDialog : ContentDialog
         artRow.Children.Add(artLabel);
         panel.Children.Add(artRow);
         panel.Children.Add(Note("How big the album cover is shown when there's no video or visualiser: 1x (the usual size) " +
-                                "to 10x. It never grows past what fits in the window, so the top of the range fills the stage."));
+                                "to 4x. It never grows past what fits in the window."));
         panel.Children.Add(Section("Sync"));
         var lat = new Grid { ColumnSpacing = 8 };
         lat.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

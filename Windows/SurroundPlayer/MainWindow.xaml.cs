@@ -255,7 +255,7 @@ public sealed partial class MainWindow : Window
         PositionText.Text = TimeString(Model.Position);
     }
 
-    /// The album art's box: 320 px times Settings' album art size (1x-10x), shrunk to fit the stage
+    /// The album art's box: 320 px times Settings' album art size (1x-4x), shrunk to fit the stage
     /// (title and controls included) but never below the old fixed 320 px.
     private void SizeArtwork()
     {
@@ -263,7 +263,13 @@ public sealed partial class MainWindow : Window
         if (NowPlaying.Parent is FrameworkElement stage && stage.ActualWidth > 0 && stage.ActualHeight > 0)
             want = Math.Max(Math.Min(want, Math.Min(stage.ActualWidth - 64, stage.ActualHeight - 220)), 320);
         ArtBox.Width = ArtBox.Height = want;
+        // A BitmapImage without DecodePixelWidth is decoded at the size its Image had when it loaded,
+        // so a cover loaded at 1x stayed a blurry 320 px picture when the box grew (only a restart
+        // fixed it). Decode again whenever the box gets bigger than the last decode.
+        if (want > _artDecodedFor + 1) UpdateArtwork();
     }
+
+    private double _artDecodedFor;   // box size (DIPs) the current cover was decoded for
 
     private async void UpdateArtwork()
     {
@@ -271,7 +277,11 @@ public sealed partial class MainWindow : Window
         if (bytes == null) { ArtImage.Source = null; ArtPlaceholder.Visibility = Visibility.Visible; return; }
         try
         {
-            var bmp = new BitmapImage();
+            double box = ArtBox.Width > 0 ? ArtBox.Width : 320;
+            double scale = Content?.XamlRoot?.RasterizationScale ?? 1.0;
+            // explicit decode size: the box in physical pixels (never the size the Image happens to have now)
+            var bmp = new BitmapImage { DecodePixelType = DecodePixelType.Physical, DecodePixelWidth = (int)Math.Ceiling(box * scale) };
+            _artDecodedFor = box;
             using var stream = new InMemoryRandomAccessStream();
             await stream.WriteAsync(bytes.AsBuffer());
             stream.Seek(0);
