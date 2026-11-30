@@ -41,6 +41,9 @@ static const GUID pc_SUBTYPE_IEC61937_DTS = PC_KSGUID(0x00000008);
 static const GUID pc_SUBTYPE_IEC61937_DOLBY_DIGITAL = PC_KSGUID(0x00000092);
 static const PROPERTYKEY pc_PKEY_Device_FriendlyName = {{0xA45C254E, 0xDF1C, 0x4EFD, {0x80, 0x20, 0x67, 0xD1, 0x46, 0xA8, 0x50, 0xE0}}, 14};
 static const PROPERTYKEY pc_PKEY_AudioEndpoint_FormFactor = {{0x1DA5D803, 0xD492, 0x4EDD, {0x8C, 0x23, 0xE0, 0xC0, 0xFF, 0xEE, 0x7F, 0x0E}}, 0};
+// Sound settings > device > Properties > Advanced: "Allow applications to take exclusive control
+// of this device" (DWORD 1/0; ,4 is "give exclusive mode applications priority")
+static const PROPERTYKEY pc_PKEY_AudioEndpoint_AllowExclusive = {{0xB3F8FA53, 0x0004, 0x438E, {0x90, 0x03, 0x51, 0xA4, 0x6E, 0x13, 0x9B, 0xFC}}, 3};
 
 // EndpointFormFactor values (mmdeviceapi.h)
 enum { FF_SPEAKERS = 1, FF_HEADPHONES = 3, FF_HEADSET = 5, FF_DIGITAL_PASSTHROUGH = 7, FF_SPDIF = 8, FF_DISPLAY = 9 };
@@ -113,6 +116,37 @@ static int device_form_factor(IMMDevice *d) {
     PropVariantClear(&v);
     RELEASE(ps);
     return ff;
+}
+
+// 0 when the user has switched exclusive mode off for this endpoint (or Windows says so when
+// asked for a plain exclusive format), else 1. With it off, every exclusive format check fails,
+// which would otherwise read as "the TV doesn't support this".
+static void iec_format(WAVEFORMATEXTENSIBLE *w, const GUID *subtype);
+static int exclusive_allowed(IMMDevice *d, IAudioClient *c) {
+    int ok = 1;
+    IPropertyStore *ps = NULL;
+    if (SUCCEEDED(IMMDevice_OpenPropertyStore(d, STGM_READ, &ps))) {
+        PROPVARIANT v;
+        PropVariantInit(&v);
+        if (SUCCEEDED(IPropertyStore_GetValue(ps, &pc_PKEY_AudioEndpoint_AllowExclusive, &v))) {
+            if (v.vt == VT_UI4 && v.ulVal == 0) ok = 0;
+            else if (v.vt == VT_BOOL && v.boolVal == VARIANT_FALSE) ok = 0;
+        }
+        PropVariantClear(&v);
+        RELEASE(ps);
+    }
+    if (ok && c) {
+        WAVEFORMATEXTENSIBLE w;
+        iec_format(&w, &pc_SUBTYPE_PCM);   // 2 ch 16-bit 48 kHz PCM: anything takes it
+        if (IAudioClient_IsFormatSupported(c, AUDCLNT_SHAREMODE_EXCLUSIVE, &w.Format, NULL) == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED)
+            ok = 0;
+    }
+    return ok;
+}
+
+static void exclusive_off_err(char *err, int errlen, const char *name) {
+    snprintf(err, errlen, "Exclusive mode is turned off for '%s'. In Windows' Sound settings, open '%s' > Properties > "
+             "Advanced and tick \"Allow applications to take exclusive control of this device\"", name, name);
 }
 
 static const char *form_factor_name(int ff) {
@@ -281,7 +315,10 @@ static HRESULT STDMETHODCALLTYPE nc_default_changed(IMMNotificationClient *This,
     return S_OK;
 }
 static HRESULT STDMETHODCALLTYPE nc_property_changed(IMMNotificationClient *This, LPCWSTR id, const PROPERTYKEY key) {
-    (void)This; (void)id; (void)key;   // frequent and noisy; format changes show up as lost streams
+    (void)This; (void)id;   // frequent and noisy; format changes show up as lost streams
+    // ...but the user allowing exclusive mode again is worth a retry
+    if (IsEqualGUID(&key.fmtid, &pc_PKEY_AudioEndpoint_AllowExclusive.fmtid) && key.pid == pc_PKEY_AudioEndpoint_AllowExclusive.pid)
+        fire_change();
     return S_OK;
 }
 static IMMNotificationClientVtbl g_nc_vtbl = {
@@ -455,6 +492,10 @@ PCAudioDevice *pcad_open(const char *uid, PCStreamType type, PCDeviceFormat *fmt
     int ff = device_form_factor(d->dev);
     if (activate(d->dev, &d->client) != 0) { snprintf(err, errlen, "Cannot activate '%s'", name); goto fail; }
 
+    if ((bitstream || type == PC_STREAM_PCM_EXCLUSIVE) && !exclusive_allowed(d->dev, d->client)) {
+        exclusive_off_err(err, errlen, name);
+        goto fail;
+    }
     if (bitstream) {
         // Never send IEC 61937 to something that would play it as PCM noise.
         if (!is_digital_form_factor(ff) && !client_supports_iec_ac3(d->client)) {
@@ -468,13 +509,16 @@ PCAudioDevice *pcad_open(const char *uid, PCStreamType type, PCDeviceFormat *fmt
         // No fallback to a plain PCM container: Windows only refuses the IEC subtype when
         // the sink (HDMI EDID) doesn't list the codec, and a sink that can't decode it may
         // play the bursts as PCM noise. The engine falls back to decoded PCM instead.
-        if (IAudioClient_IsFormatSupported(d->client, AUDCLNT_SHAREMODE_EXCLUSIVE, &w.Format, NULL) != S_OK) {
+        hr = IAudioClient_IsFormatSupported(d->client, AUDCLNT_SHAREMODE_EXCLUSIVE, &w.Format, NULL);
+        if (hr == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED) { exclusive_off_err(err, errlen, name); goto fail; }
+        if (hr != S_OK) {
             snprintf(err, errlen, "'%s' does not accept %s (the TV/receiver doesn't advertise %s)", name, sub,
                      dts ? "DTS" : "Dolby Digital");
             goto fail;
         }
         d->exclusive = 1;
         hr = init_exclusive(d, &w.Format);
+        if (hr == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED) { exclusive_off_err(err, errlen, name); goto fail; }
         if (FAILED(hr)) { set_hr_err(err, errlen, "Exclusive 48 kHz bitstream output", name, hr); goto fail; }
         fmt->channels = 2;
         fmt->bits = 16;
@@ -492,6 +536,7 @@ PCAudioDevice *pcad_open(const char *uid, PCStreamType type, PCDeviceFormat *fmt
         }
         d->exclusive = 1;
         hr = init_exclusive(d, &w.Format);
+        if (hr == AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED) { exclusive_off_err(err, errlen, name); goto fail; }
         if (FAILED(hr)) { set_hr_err(err, errlen, "Exclusive multichannel PCM output", name, hr); goto fail; }
         fmt->channels = w.Format.nChannels;
         fmt->bits = w.Format.wBitsPerSample;
@@ -508,18 +553,21 @@ PCAudioDevice *pcad_open(const char *uid, PCStreamType type, PCDeviceFormat *fmt
         WAVEFORMATEXTENSIBLE w;
         const WAVEFORMATEX *use = mix;
         DWORD flags = AUDCLNT_STREAMFLAGS_EVENTCALLBACK;
-        if (!is_float32(mix)) {
+        uint32_t mix_mask = mix->wFormatTag == WAVE_FORMAT_EXTENSIBLE ? ((WAVEFORMATEXTENSIBLE *)mix)->dwChannelMask : 0;
+        // req.rate (optional): the rate the caller wants to write; Windows' mixer converts it
+        int want_rate = req.rate > 0 && (DWORD)req.rate != mix->nSamplesPerSec ? (int)req.rate : 0;
+        if (!is_float32(mix) || want_rate) {
             // ask the engine's mixer to convert from float for us
             memset(&w, 0, sizeof(w));
             w.Format.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
             w.Format.nChannels = mix->nChannels;
-            w.Format.nSamplesPerSec = mix->nSamplesPerSec;
+            w.Format.nSamplesPerSec = want_rate ? (DWORD)want_rate : mix->nSamplesPerSec;
             w.Format.wBitsPerSample = 32;
             w.Format.nBlockAlign = (WORD)(mix->nChannels * 4);
             w.Format.nAvgBytesPerSec = mix->nSamplesPerSec * w.Format.nBlockAlign;
             w.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
             w.Samples.wValidBitsPerSample = 32;
-            w.dwChannelMask = mix->wFormatTag == WAVE_FORMAT_EXTENSIBLE ? ((WAVEFORMATEXTENSIBLE *)mix)->dwChannelMask : 0;
+            w.dwChannelMask = mix_mask;
             w.SubFormat = pc_SUBTYPE_IEEE_FLOAT;
             use = &w.Format;
             flags |= AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
@@ -529,6 +577,7 @@ PCAudioDevice *pcad_open(const char *uid, PCStreamType type, PCDeviceFormat *fmt
         fmt->bits = 32;
         fmt->is_float = 1;
         fmt->rate = use->nSamplesPerSec;
+        fmt->channel_mask = mix_mask;   // Windows' speaker setup for this device: its channel order
         CoTaskMemFree(mix);
         if (FAILED(hr)) { set_hr_err(err, errlen, "Shared PCM output", name, hr); goto fail; }
         snprintf(fmt->description, sizeof(fmt->description), "%s (%s), shared, %d ch float %.0f Hz",
@@ -603,3 +652,18 @@ void pcad_close(PCAudioDevice *d) {
 }
 
 #endif
+
+int pcad_exclusive_allowed(const char *uid) {
+    int ok = 1;
+    IMMDeviceEnumerator *e = enumerator();
+    if (!e) return 1;
+    IMMDevice *d = device_for_uid(e, uid);
+    RELEASE(e);
+    if (!d) return 1;
+    IAudioClient *c = NULL;
+    activate(d, &c);
+    ok = exclusive_allowed(d, c);
+    RELEASE(c);
+    RELEASE(d);
+    return ok;
+}

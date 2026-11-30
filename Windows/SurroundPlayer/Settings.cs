@@ -39,7 +39,7 @@ public sealed class Settings
     public int loudStrengthPct { get; set; } = 100;
     public int loudLimitDb { get; set; } = 15;           // 3..30
     public bool loudExtrapolate { get; set; } = true;
-    public bool loudKeepLevel { get; set; } = true;      // soft-limit peaks instead of lowering the volume
+    public bool loudKeepLevel { get; set; } = true;      // limit peaks instead of lowering the volume
     public double upmixRearDelayMs { get; set; } = 10;
     public int upmixRearHighcutHz { get; set; } = 7000;  // 0 = off
     public UpmixValues? upmixCustom { get; set; }        // the Custom profile, kept while a preset is chosen

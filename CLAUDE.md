@@ -11,7 +11,11 @@ docs; this file is the context for continuing development.
   0.3 dB between bands). `loud_apply()` runs at the top of `deliver()` in engine.c, on the
   finished output of every decoded path (PCM float, AC3 fltp, DTS s32); passthrough has no stage. `PCLoud`
   is created at open (not passthrough), reset in `audio_reset` (seek), settings via `pc_player_set_loudness`
-  (under `upmix_lock` + `loud_gen`). Off or listen = ref: bit-exact. The `tone_*` code in engine.c is gone;
+  (under `upmix_lock` + `loud_gen`). Off or listen = ref: bit-exact. Keep level: a limiter after the cascade (both settings; 2026-11-30,
+  1.5.5, replaced a tanh soft clip that clipped): channel-linked, no latency, 30 ms hold, 250 ms release, -1 dBFS.
+  Shared WASAPI files changed with the Bridge the same day: `pcad_exclusive_allowed`, exclusive-off message
+  (endpoint property {b3f8fa53-...},3), shared mode reports the mix format's channel mask (fixes the shared
+  multichannel channel order) and honours a requested rate (the Player passes none). The `tone_*` code in engine.c is gone;
   `PCUpmix.bass_db/treble_db` stay in the struct (zeroed in `upmix_settings`) so Native.cs and pc_upmix.* match.
 - Apps: Windows `PlayerModel.Upmix.cs` (`Loud*` props, `PushLoudness`, `LoudnessChanged`), `SettingsDialog.cs` (Loudness
   section + `LoudnessCurve.cs`, the response graph from `pc_loudness_curve`; Mac `LoudnessCurveView.swift`),
@@ -514,5 +518,5 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
   so AC3/DTS core is the ceiling), and notarization.
 - A clock stall after a seek happened once on the very first bitstream run (when the TV
   first switched to DD) and never reproduced.
-- Shared-mode PCM multichannel channel order follows FFmpeg's default layouts, not the
+- Shared-mode PCM multichannel channel order follows Windows' speaker setup since 1.5.5 (mix format mask); before, it followed FFmpeg's default layouts, not the
   device's preferred channel layout. (Exclusive multichannel PCM on macOS does follow it.)

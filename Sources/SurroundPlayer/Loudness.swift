@@ -12,7 +12,7 @@ struct LoudnessSettings: Equatable {
     var strengthPct = 100       // 0...100
     var limitDb = 15            // 3...30: the largest boost or cut anywhere
     var extrapolate = true      // go beyond the standard's 20...90 phon range
-    var keepLevel = true        // no headroom cut: peaks are soft-limited instead
+    var keepLevel = true        // no headroom cut: peaks go through a limiter instead
 
     var engine: PCLoudness {
         PCLoudness(enabled: enabled ? 1 : 0, listen_db: Int32(listenDb), ref_db: Int32(refDb),

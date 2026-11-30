@@ -52,5 +52,7 @@ double pc_out_clock(PCOut *o);
 void pc_out_debug(PCOut *o);
 // 1 when the device stream was invalidated (never for file sinks).
 int pc_out_lost(PCOut *o);
+// 0: the user has switched exclusive access off for this device (see pcad_exclusive_allowed)
+int pc_out_exclusive_allowed(const char *device_uid);
 
 #endif

@@ -246,7 +246,7 @@ public sealed class SettingsDialog : ContentDialog
     private readonly StackPanel _loud = new() { Spacing = 10 };
     private readonly CheckBox _loudOn = new() { Content = "Loudness compensation (ISO 226)" };
     private readonly CheckBox _loudExtrap = new() { Content = "Extrapolate beyond the standard's 20-90 phon range" };
-    private readonly CheckBox _loudKeep = new() { Content = "Keep level (soft-limit peaks instead of lowering the volume)" };
+    private readonly CheckBox _loudKeep = new() { Content = "Keep level (limit peaks instead of lowering the volume)" };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
     private LoudnessCurve? _curve;   // redrawn directly after every loudness change
 

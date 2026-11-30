@@ -64,5 +64,8 @@ int pcad_list(PCDevice *out, int max);
 void pcad_set_change_callback(PCDeviceChangeCallback cb, void *ctx);
 // 1 once the open stream was invalidated (device removed / reconfigured); it stays dead.
 int pcad_lost(PCAudioDevice *d);
+// 0 when exclusive access is switched off for the device by the user (Windows: "Allow
+// applications to take exclusive control"), else 1 (also when unknown or not applicable).
+int pcad_exclusive_allowed(const char *uid);
 
 #endif

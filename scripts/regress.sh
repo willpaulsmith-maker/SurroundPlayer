@@ -323,16 +323,30 @@ a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); x = a[0::2]
 print(max(range(len(x)), key=lambda i: abs(x[i])))" "$W/ti.raw")
     [ "$k" -ge 47990 ] && [ "$k" -le 48010 ] && pass "loudness latency: impulse at $k (no delay)" || fail "loudness latency: impulse at $k, want ~48000"
 }
-# keep level: a loud bass tone that the boost would push past full scale is soft-limited, never beyond it
+# keep level: a loud bass tone that the boost would push past full scale goes through the limiter:
+# never above -1 dBFS (0.891), and a level change rather than clipping (the old tanh soft clip put
+# the 3rd harmonic at -10 dB here). Tone bursts: the onset is caught too, and the gain comes back.
 ff -f lavfi -i "aevalsrc=0.9*sin(2*PI*40*t)|0.9*sin(2*PI*40*t):s=48000:d=6" -t 6 -c:a flac "$W/lb.flac"
-run "$W/lb.flac" "$W/lb.raw" --pcm --no-upmix --loudness listen=30,ref=83 && {
+ff -f lavfi -i "aevalsrc=if(lt(mod(t\,2)\,1)\,0.9\,0.02)*sin(2*PI*40*t)|if(lt(mod(t\,2)\,1)\,0.9\,0.02)*sin(2*PI*40*t):s=48000:d=6" -t 6 -c:a flac "$W/lc.flac"
+run "$W/lb.flac" "$W/lb.raw" --pcm --no-upmix --loudness listen=30,ref=83 && run "$W/lc.flac" "$W/lc.raw" --pcm --no-upmix --loudness listen=30,ref=83 && {
     r=$("$PY" -I -c "
-import sys
+import sys, math
 from array import array
-a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); x = a[0::2][96000:]
-pk = max(abs(v) for v in x)
-print(('ok ' if 0.95 < pk <= 1.0 else 'BAD ') + 'peak %.4f (0.9 in, +15 dB boost wanted)' % pk)" "$W/lb.raw")
-    case "$r" in ok*) pass "keep level: soft-limited, ${r#ok }";; *) fail "keep level: ${r#BAD }";; esac
+def ld(p):
+    a = array('f'); a.frombytes(open(p, 'rb').read()); return a[0::2]
+x = ld(sys.argv[1]); y = ld(sys.argv[2])
+pk = max(abs(v) for v in x); pk2 = max(abs(v) for v in y)
+seg = x[96000:144000]; m = len(seg)
+def lev(f):
+    w = 2 * math.pi * f / 48000
+    re = math.fsum(seg[i] * math.cos(w * i) for i in range(m)); im = math.fsum(seg[i] * math.sin(w * i) for i in range(m))
+    return 10 * math.log10((re * re + im * im) / (m * m) + 1e-30)
+h = max(lev(80), lev(120), lev(200)) - lev(40)
+# quiet part of the bursts, one second after a loud one ended: back to the full +15 dB boost
+q = max(abs(v) for v in y[int(1.6 * 48000):int(1.9 * 48000)])
+ok = pk <= 0.892 and pk > 0.85 and pk2 <= 0.892 and h < -45 and q > 0.02 * 4.5
+print(('ok ' if ok else 'BAD ') + 'peak %.4f, bursts %.4f, harmonics %.1f dB, quiet part after a burst %.3f (0.02 in)' % (pk, pk2, h, q))" "$W/lb.raw" "$W/lc.raw")
+    case "$r" in ok*) pass "keep level: limited, ${r#ok }";; *) fail "keep level: ${r#BAD }";; esac
 }
 # encoded paths take it too (5.1 transcode: planar float for AC3, packed s32 for DTS)
 run "$W/eac3.mkv" "$W/te1.spdif" --no-upmix --loudness listen=45 && { check_stream "loudness ac3" "$W/te1.spdif" "ac3" "5.1(side)" 6144; check_channels "loudness ac3" "$W/te1.spdif"; }

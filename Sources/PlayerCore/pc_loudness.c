@@ -81,7 +81,7 @@ static double mag_db(const Biquad *q, double cw, double c2w) {
 
 typedef struct {
     double pre;          // linear preamp (headroom for boosts), 1 with keep_level
-    int n, softclip;     // n: active bands (0 = flat, bypass)
+    int n;               // active bands (0 = flat, bypass)
     int slot[NB];        // band index of each active biquad: its filter state stays put as bands come and go
     Biquad bq[NB];
 } Coeffs;
@@ -197,11 +197,21 @@ static void design(const Par *p, const Fit *F, double fs, Coeffs *out, double *g
     for (int k = 0; k < m; k++)
         if (fabs(g[k]) >= 0.02) { out->slot[out->n] = k; out->bq[out->n++] = tmp[k]; }
     if (out->n == 0) return;                      // flat: bit-exact bypass
-    if (p->keep) out->softclip = 1;
-    else out->pre = pow(10.0, -peak / 20.0);
+    if (!p->keep) out->pre = pow(10.0, -peak / 20.0);
 }
 
 // ---- the stage
+
+// The limiter behind keep_level (until 2026-11-30 a per-sample tanh soft clip above 0.95, which
+// is a clipper: a +15 dB bass boost on loud music drove it 10 dB and more into saturation and it
+// audibly distorted). Now a gain limiter linked across channels, with no added latency: the gain
+// is LIM_T / envelope, the envelope follows the largest |sample| of any channel at once, holds
+// for LIM_HOLD_S (longer than half a 20 Hz cycle, so the gain doesn't ripple with the waveform)
+// and then falls with LIM_RELEASE_S. Only the first rise of a new peak is shaped; after that it
+// is a smooth level change. Nothing leaves above LIM_T.
+#define LIM_T 0.891          // -1 dBFS
+#define LIM_HOLD_S 0.030
+#define LIM_RELEASE_S 0.250
 
 struct PCLoud {
     int rate;
@@ -215,6 +225,12 @@ struct PCLoud {
     Fit fit;                // least-squares fit for this rate
     int ch;                 // channel count the state is for
     double z1[MAXCH][NB], z2[MAXCH][NB];
+    // the limiter (see pc_loud_process): peak envelope shared by all channels
+    double env;             // >= LIM_T while it's reducing gain, 0 at rest
+    int hold;               // samples left before the envelope may fall
+    double rel;             // release coefficient per sample
+    double *buf;            // the cascade's output for one call, interleaved doubles
+    size_t buf_n;
 };
 
 PCLoud *pc_loud_create(int rate) {
@@ -224,11 +240,12 @@ PCLoud *pc_loud_create(int rate) {
     fit_init(&l->fit, rate);
     l->fresh = 1;
     l->c.pre = 1.0;
+    l->rel = exp(-1.0 / (LIM_RELEASE_S * rate));
     return l;
 }
 
 void pc_loud_free(PCLoud **l) {
-    if (l && *l) { free(*l); *l = NULL; }
+    if (l && *l) { free((*l)->buf); free(*l); *l = NULL; }
 }
 
 void pc_loud_set(PCLoud *l, const PCLoudness *want) {
@@ -241,6 +258,8 @@ void pc_loud_reset(PCLoud *l) {
     l->fresh = 1;
     l->gains_valid = 0;
     l->ch = 0;
+    l->env = 0;
+    l->hold = 0;
 }
 
 static Par par_from(const PCLoudness *w) {
@@ -269,14 +288,6 @@ static int ramp(Par *cur, const Par *want) {
 
 static void clear_state(PCLoud *l) { memset(l->z1, 0, sizeof(l->z1)); memset(l->z2, 0, sizeof(l->z2)); }
 
-static inline double softclip(double x) {
-    const double T = 0.95;
-    double a = fabs(x);
-    if (a <= T) return x;
-    double y = T + (1.0 - T) * tanh((a - T) / (1.0 - T));
-    return x < 0 ? -y : y;
-}
-
 // One channel's worth of samples (as doubles in/out through accessor-free loops below).
 static inline double run_cascade(const Coeffs *c, double *z1, double *z2, double x) {
     x *= c->pre;
@@ -288,7 +299,7 @@ static inline double run_cascade(const Coeffs *c, double *z1, double *z2, double
         *b = q->b2 * x - q->a2 * y;
         x = y;
     }
-    return c->softclip ? softclip(x) : x;
+    return x;
 }
 
 void pc_loud_process(PCLoud *l, void **data, int n, int ch, int fmt) {
@@ -317,23 +328,61 @@ void pc_loud_process(PCLoud *l, void **data, int n, int ch, int fmt) {
                 if (!on[s]) for (int c = 0; c < MAXCH; c++) l->z1[c][s] = l->z2[c][s] = 0;
         }
     }
-    if (ch != l->ch) { clear_state(l); l->ch = ch; }
-    if (l->c.n == 0) return;            // flat: untouched
+    if (ch != l->ch) { clear_state(l); l->ch = ch; l->env = 0; l->hold = 0; }
+    if (l->c.n == 0 && l->env == 0) return;   // flat and the limiter at rest: untouched (bit-exact)
 
+    size_t need = (size_t)n * ch;
+    if (need > l->buf_n) {
+        double *nb = realloc(l->buf, need * sizeof(double));
+        if (!nb) return;
+        l->buf = nb;
+        l->buf_n = need;
+    }
+    double *buf = l->buf;
     for (int c = 0; c < ch; c++) {
         double *z1 = l->z1[c], *z2 = l->z2[c];
         if (fmt == PC_LOUD_FLTP) {
-            float *d = ((float **)data)[c];
-            for (int i = 0; i < n; i++) d[i] = (float)run_cascade(&l->c, z1, z2, d[i]);
+            const float *d = ((float **)data)[c];
+            for (int i = 0; i < n; i++) buf[(size_t)i * ch + c] = run_cascade(&l->c, z1, z2, d[i]);
         } else if (fmt == PC_LOUD_FLT) {
-            float *d = ((float **)data)[0] + c;
-            for (int i = 0; i < n; i++) d[(size_t)i * ch] = (float)run_cascade(&l->c, z1, z2, d[(size_t)i * ch]);
+            const float *d = ((float **)data)[0];
+            for (int i = 0; i < n; i++) buf[(size_t)i * ch + c] = run_cascade(&l->c, z1, z2, d[(size_t)i * ch + c]);
         } else {
-            int32_t *d = ((int32_t **)data)[0] + c;
+            const int32_t *d = ((int32_t **)data)[0];
+            for (int i = 0; i < n; i++) buf[(size_t)i * ch + c] = run_cascade(&l->c, z1, z2, d[(size_t)i * ch + c] / 2147483648.0);
+        }
+    }
+    // the limiter (both keep_level settings: with the headroom cut it only catches the odd transient)
+    const int hold_n = (int)(LIM_HOLD_S * l->rate);
+    for (int i = 0; i < n; i++) {
+        double *f = buf + (size_t)i * ch, pk = 0;
+        for (int c = 0; c < ch; c++) pk = fmax(pk, fabs(f[c]));
+        if (pk > LIM_T && pk >= l->env) { l->env = pk; l->hold = hold_n; }
+        else if (l->env > 0) {
+            if (l->hold > 0) l->hold--;
+            else {
+                l->env *= l->rel;
+                if (l->env <= LIM_T) l->env = 0;    // back to unity gain
+            }
+            if (pk > LIM_T && pk > l->env) { l->env = pk; l->hold = hold_n; }
+        }
+        if (l->env > 0) {
+            double gn = LIM_T / l->env;
+            for (int c = 0; c < ch; c++) f[c] *= gn;
+        }
+    }
+    for (int c = 0; c < ch; c++) {
+        if (fmt == PC_LOUD_FLTP) {
+            float *d = ((float **)data)[c];
+            for (int i = 0; i < n; i++) d[i] = (float)buf[(size_t)i * ch + c];
+        } else if (fmt == PC_LOUD_FLT) {
+            float *d = ((float **)data)[0];
+            for (int i = 0; i < n; i++) d[(size_t)i * ch + c] = (float)buf[(size_t)i * ch + c];
+        } else {
+            int32_t *d = ((int32_t **)data)[0];
             for (int i = 0; i < n; i++) {
-                double y = run_cascade(&l->c, z1, z2, d[(size_t)i * ch] / 2147483648.0);
-                y = fmax(-1.0, fmin(1.0, y)) * 2147483647.0;
-                d[(size_t)i * ch] = (int32_t)lrint(y);
+                double y = fmax(-1.0, fmin(1.0, buf[(size_t)i * ch + c])) * 2147483647.0;
+                d[(size_t)i * ch + c] = (int32_t)lrint(y);
             }
         }
     }

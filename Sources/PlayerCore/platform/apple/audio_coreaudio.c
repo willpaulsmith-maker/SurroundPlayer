@@ -682,3 +682,5 @@ void pcad_close(PCAudioDevice *d) {
 }
 
 #endif
+
+int pcad_exclusive_allowed(const char *uid) { (void)uid; return 1; }

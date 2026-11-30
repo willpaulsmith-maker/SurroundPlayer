@@ -397,3 +397,5 @@ void pc_out_debug(PCOut *o) {
             atomic_load(&o->seen_gen), o->bs_state, o->bs_phase, atomic_load(&o->paused), o->mcount,
             (long long)atomic_load(&o->rec_pos), (long long)atomic_load(&o->rec_len), pc_out_clock(o));
 }
+
+int pc_out_exclusive_allowed(const char *device_uid) { return pcad_exclusive_allowed(device_uid); }

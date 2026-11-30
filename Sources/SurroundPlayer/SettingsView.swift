@@ -179,7 +179,7 @@ struct SettingsView: View {
                 .disabled(!model.loudness.enabled)
             slider("Max boost / cut", loudInt(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }
                 .disabled(!model.loudness.enabled)
-            Toggle("Keep overall level (peaks are soft-limited)", isOn: loudFlag(\.keepLevel))
+            Toggle("Keep overall level (peaks are limited)", isOn: loudFlag(\.keepLevel))
                 .disabled(!model.loudness.enabled)
             Toggle("Extend beyond the standard's range (20-90 phon)", isOn: loudFlag(\.extrapolate))
                 .disabled(!model.loudness.enabled)

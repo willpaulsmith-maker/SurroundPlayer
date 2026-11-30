@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.5] — 2026-11-30
+
+### Fixed
+- **Loudness "Keep overall level" distorted loud passages.** Peaks that the boost pushed past full
+  scale went through a per-sample soft clip (tanh above 0.95), in effect a clipper on loud music
+  with a big bass boost (a 40 Hz tone came out with its 3rd harmonic at -10 dB). It's now a
+  limiter linked across all channels, with no added delay: the gain comes down at once on a new
+  peak, holds 30 ms and recovers over 250 ms, and nothing leaves above -1 dBFS (3rd harmonic at -57 dB).
+- **Windows: exclusive mode switched off for the output** is now named as the reason when Dolby
+  Digital/DTS or multichannel PCM fall back to PCM, instead of "the TV doesn't advertise ...".
+  Shared-mode multichannel PCM now follows the speaker order of Windows' setup for the device.
+
 ## [1.5.4] — 2026-11-30 (Windows)
 
 ### Fixed
