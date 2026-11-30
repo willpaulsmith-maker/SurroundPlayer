@@ -58,6 +58,52 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem build\*.exe | Format-Table Name, Length
 
+      # the installer (NSIS): build\SurroundPlayer-Setup-<ver>-windows-x64.exe around the single-file exe
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $mk = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+          if (-not $mk) { $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          if (-not (Test-Path $mk)) { choco install nsis -y --no-progress; $mk = "${env:ProgramFiles(x86)}\NSIS\makensis.exe" }
+          $exe = Get-ChildItem build\SurroundPlayer-*-windows-x64.exe | Where-Object Name -notlike '*Setup*' | Select-Object -First 1
+          $ver = ([regex]'(\d+\.\d+\.\d+)').Match($exe.Name).Value
+          $out = Join-Path $PWD "build\SurroundPlayer-Setup-$ver-windows-x64.exe"
+          & $mk /V2 "/DVERSION=$ver" "/DEXE=$($exe.FullName)" "/DOUT=$out" Windows\installer\SurroundPlayer.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Item $out | Format-Table Name, Length
+
+      # install silently, check what it set up, uninstall, check it's all gone (and the user's data isn't)
+      - name: Test the installer
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem build\SurroundPlayer-Setup-*-windows-x64.exe | Select-Object -First 1
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Surround Player'
+          $data = Join-Path $env:LOCALAPPDATA 'SurroundPlayer'
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content (Join-Path $data 'playlist.json') '{"test":"keep me"}'
+          $uk = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\SurroundPlayer'
+          $fail = @()
+          Start-Process $setup.FullName -ArgumentList '/S' -Wait
+          if (-not (Test-Path "$dir\SurroundPlayer.exe")) { $fail += 'exe not installed' }
+          if ((Get-Item "$dir\SurroundPlayer.exe").Length -ne (Get-ChildItem build\SurroundPlayer-*-windows-x64.exe | Where-Object Name -notlike '*Setup*' | Select-Object -First 1).Length) { $fail += 'installed exe differs' }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Surround Player.lnk")) { $fail += 'no Start menu shortcut' }
+          if (-not (Test-Path "$env:USERPROFILE\Desktop\Surround Player.lnk")) { $fail += 'no desktop shortcut' }
+          $v = (Get-ItemProperty $uk -ErrorAction SilentlyContinue).DisplayVersion
+          if (-not $v) { $fail += 'no Settings > Apps entry' } else { "Settings > Apps: Surround Player $v" }
+          if ($null -eq (Get-ItemProperty 'HKCU:\Software\Classes\.flac\OpenWithProgids' -ErrorAction SilentlyContinue).'SurroundPlayer.Media') { $fail += 'no Open with for .flac' }
+          $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\SurroundPlayer.Media\shell\open\command' -ErrorAction SilentlyContinue).'(default)'
+          "Open with command: $cmd"
+          Start-Process "$dir\Uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait
+          if (Test-Path "$dir\SurroundPlayer.exe") { $fail += 'exe left after uninstall' }
+          if (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Surround Player.lnk") { $fail += 'Start menu shortcut left' }
+          if (Test-Path $uk) { $fail += 'Settings > Apps entry left' }
+          if (Test-Path 'HKCU:\Software\Classes\SurroundPlayer.Media') { $fail += 'ProgID left' }
+          if ($null -ne (Get-ItemProperty 'HKCU:\Software\Classes\.flac\OpenWithProgids' -ErrorAction SilentlyContinue).'SurroundPlayer.Media') { $fail += 'Open with for .flac left' }
+          if ((Get-Content (Join-Path $data 'playlist.json') -ErrorAction SilentlyContinue) -ne '{"test":"keep me"}') { $fail += "the user's data was touched" }
+          Remove-Item -Recurse -Force $data
+          if ($fail) { $fail | ForEach-Object { Write-Error $_ }; exit 1 }
+          'installer ok: installed, shortcuts, Open with, uninstalled cleanly, user data kept'
+
       # the settings' loudness graph calls this through P/Invoke; a missing export would leave it flat
       - name: Check the engine DLL exports pc_loudness_curve
         shell: pwsh
@@ -79,7 +125,7 @@ jobs:
       - name: User manual
         shell: pwsh
         run: |
-          powershell -ExecutionPolicy Bypass -File scripts\make_manual.ps1 -App (Get-ChildItem build\SurroundPlayer-*-windows-x64.exe | Select-Object -First 1).FullName
+          powershell -ExecutionPolicy Bypass -File scripts\make_manual.ps1 -App (Get-ChildItem build\SurroundPlayer-*-windows-x64.exe | Where-Object Name -notlike '*Setup*' | Select-Object -First 1).FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - uses: actions/upload-artifact@v4
@@ -116,13 +162,15 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          exe=$(ls build/*-windows-x64.exe | head -1)
+          exe=$(ls build/*-windows-x64.exe | grep -v Setup | head -1)
+          setup=$(ls build/*Setup*-windows-x64.exe | head -1)
           pdf=$(ls docs/*Manual*.pdf | head -1)
           for attempt in 1 2 3 4 5; do   # the macOS build may publish at the same time
             rm -rf ../rel; git worktree prune
             git fetch --depth=1 origin releases
             git worktree add ../rel FETCH_HEAD
             python scripts/publish_releases.py ../rel "$exe" "$pdf" "Surround Player" "${{ github.server_url }}/${{ github.repository }}" "${{ github.sha }}"
+            python scripts/publish_releases.py ../rel "$setup" "$pdf" "Surround Player" "${{ github.server_url }}/${{ github.repository }}" "${{ github.sha }}"
             (cd ../rel && git add -A && { git diff --cached --quiet || git commit -m "$(basename "$exe") from main ${GITHUB_SHA::7}"; } && git push origin HEAD:releases) && exit 0
             sleep $((attempt * 15))
           done

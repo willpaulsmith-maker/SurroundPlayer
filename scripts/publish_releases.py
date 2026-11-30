@@ -31,13 +31,16 @@ def table(folder):
     d = os.path.join(rel, folder)
     if not os.path.isdir(d):
         return ""
-    files = sorted((f for f in os.listdir(d) if not f.startswith(".")), key=ver, reverse=True)
+    # newest first; for the same version the installer (Setup) before the portable exe
+    files = sorted((f for f in os.listdir(d) if not f.startswith(".")),
+                   key=lambda f: (ver(f), "setup" in f.lower()), reverse=True)
     rows = ["| File | Version | Size | SHA-256 |", "|---|---|---|---|"]
     for i, f in enumerate(files):
         p = os.path.join(d, f)
         v = ".".join(map(str, ver(f)))
         mb = os.path.getsize(p) / 1e6
-        name = f"**[{folder}/{f}]({folder}/{f})** (latest)" if i == 0 else f"[{folder}/{f}]({folder}/{f})"
+        latest = ver(f) == ver(files[0])
+        name = f"**[{folder}/{f}]({folder}/{f})** (latest)" if latest else f"[{folder}/{f}]({folder}/{f})"
         rows.append(f"| {name} | {v} | {mb:.0f} MB | `{sha256(p)}` |")
     return "\n".join(rows) + "\n"
 
@@ -51,8 +54,10 @@ The [user manual (PDF)]({manual}) covers installing and using it
 ## Windows
 
 {table("Windows")}
-Windows 10/11, 64-bit, nothing else to install. It isn't code-signed yet: if SmartScreen warns,
-**More info** → **Run anyway**.
+Windows 10/11, 64-bit. **`…-Setup-…exe`** installs it (Start menu, desktop shortcut, *Open with* for
+music and video files, an uninstaller in Settings ▸ Apps; no administrator rights needed). The plain
+`…-windows-x64.exe` runs as it is, without installing. Neither is code-signed yet: if SmartScreen
+warns, **More info** → **Run anyway**.
 See the [README]({repo}/blob/main/README.md) and the [changelog]({repo}/blob/main/CHANGELOG.md).
 """
 mac = table("macOS")

@@ -26,6 +26,13 @@ docs; this file is the context for continuing development.
   message also puts the exe + manual on the `releases` branch; a `v*` tag makes a GitHub release. The WinUI build
   compiles. `SurroundPlayer.exe --settings-snapshot <dir>` (needs `SURROUND_DATA_DIR`, `SettingsSnapshot.cs`) renders
   the Settings dialog's sections to PNG, loudness on; `make_manual.ps1 -App <exe>` uses it for the settings-*.png pictures.
+- **Windows installer (2026-11-30, 1.5.5):** `Windows/installer/SurroundPlayer.nsi` (NSIS 3): per-user
+  `%LOCALAPPDATA%\Programs\Surround Player`, HKCU uninstall entry, Start menu + desktop shortcut, "Open with"
+  (ProgID `SurroundPlayer.Media` in `.<ext>\OpenWithProgids` + `Applications\SurroundPlayer.exe`), refuses to
+  overwrite/remove a running exe (FileOpen test), never touches `%LOCALAPPDATA%\SurroundPlayer`. windows.yml builds it
+  (makensis, choco fallback), installs /S, checks, uninstalls /S and checks on the runner; publishes it beside the
+  portable exe. Selectors for the portable exe exclude `*Setup*`. The app is **not single-instance**: "Open with" while
+  it runs starts a second copy.
 - **macOS CI (2026-11-30):** `.github/workflows/macos.yml` (macos-15) builds FFmpeg for both archs (cached) and the
   universal app (`build_app.sh`), runs check_portable + regress.sh (ALL PASSED there, upmix latency included: its
   failure here was the Linux FFmpeg 6.1) and publishes the universal zip to releases/macOS on the publish tag.

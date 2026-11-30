@@ -2,6 +2,12 @@
 
 ## [1.5.5] — 2026-11-30
 
+### Added
+- **Windows installer:** `SurroundPlayer-Setup-1.5.5-windows-x64.exe` installs the player for the
+  current user (no administrator rights), with Start menu and desktop shortcuts, *Open with* for
+  music, video, cue sheets and playlists (no default changed), and an uninstaller in Settings ▸
+  Apps that leaves your settings and playlist alone. The portable exe is still published beside it.
+
 ### Fixed
 - **Loudness "Keep overall level" distorted loud passages.** Peaks that the boost pushed past full
   scale went through a per-sample soft clip (tanh above 0.95), in effect a clipper on loud music

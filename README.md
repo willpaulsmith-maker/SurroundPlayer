@@ -202,7 +202,9 @@ file (about 70 MB, with .NET, the Windows App SDK and the engine inside; nothing
 install). It unpacks itself to `%TEMP%\.net` on first start (about 10 s; later starts are
 quick). It's unsigned, so SmartScreen asks once: More info → Run anyway. Bump `<Version>`
 in `Windows/SurroundPlayer/SurroundPlayer.csproj` for each shared build (it's shown in
-Settings). Builds are kept on the `releases` branch.
+Settings). Builds are kept on the `releases` branch. CI also wraps it in an installer,
+`SurroundPlayer-Setup-<ver>-windows-x64.exe` (NSIS, `Windows/installer/SurroundPlayer.nsi`: per-user,
+Start menu/desktop shortcuts, "Open with", uninstaller; tested install → uninstall on the runner).
 
 ## Testing
 

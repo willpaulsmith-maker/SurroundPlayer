@@ -194,20 +194,28 @@
     <code>github.com/willpaulsmith-maker/SurroundPlayer/tree/releases</code>. Nothing else needs to be installed.</p>
 
   <h3>Windows 11</h3>
+  <p>There are two downloads; both are the same program.</p>
   <ol class="steps">
-    <li>Download <code>SurroundPlayer-&lt;version&gt;-windows-x64.exe</code> from the latest release (about 70&nbsp;MB).
-      It is a single self-contained program: .NET, the Windows App SDK and the audio engine are all inside it.</li>
-    <li>Put it anywhere you like, for example in a <code>Programs</code> folder or on the desktop, and double-click it.</li>
-    <li>The program isn't code-signed, so Windows SmartScreen asks the first time:
+    <li><b>Installer (recommended):</b> download <code>SurroundPlayer-Setup-&lt;version&gt;-windows-x64.exe</code>
+      and run it. It installs Surround Player for you alone (no administrator rights needed) into
+      <code>%LOCALAPPDATA%\Programs\Surround Player</code>, with a Start menu shortcut, a desktop shortcut and,
+      if you leave it ticked, an <b>Open with</b> entry for music, video, cue sheets and playlists (it never
+      changes which program opens them by default). To remove it: Settings ▸ Apps ▸ Installed apps ▸
+      Surround Player ▸ Uninstall.</li>
+    <li><b>Portable:</b> <code>SurroundPlayer-&lt;version&gt;-windows-x64.exe</code> (about 70&nbsp;MB) runs as it is.
+      It is a single self-contained program (.NET, the Windows App SDK and the audio engine are all inside
+      it): put it anywhere you like and double-click it.</li>
+    <li>Neither is code-signed, so Windows SmartScreen asks the first time:
       click <b>More info</b>, then <b>Run anyway</b>.</li>
     <li>The very first start takes about 10 seconds while the program unpacks itself to
       <code>%TEMP%\.net</code>. Later starts take about a second.</li>
   </ol>
-  <div class="box tip"><b class="h">Tip</b>To open music by double-clicking it in Explorer, right-click a file →
-    <b>Open with</b> → <b>Choose another app</b> → <b>Choose an app on your PC</b>, and pick the
+  <div class="box tip"><b class="h">Tip</b>With the portable version, to open music by double-clicking it in Explorer,
+    right-click a file → <b>Open with</b> → <b>Choose another app</b> → <b>Choose an app on your PC</b>, and pick the
     Surround Player <code>.exe</code>. You can also drag files onto the program's icon.</div>
-  <p>Settings, the saved playlist and the recent-files list are kept in <code>%LOCALAPPDATA%\SurroundPlayer</code>.
-    To update, replace the <code>.exe</code> with the new version; your settings are kept.</p>
+  <p>Settings, the saved playlist and the recent-files list are kept in <code>%LOCALAPPDATA%\SurroundPlayer</code>;
+    uninstalling leaves them there. To update, run the new installer (or replace the portable <code>.exe</code>);
+    your settings are kept.</p>
 
   <h3>macOS (14 Sonoma or later)</h3>
   <ol class="steps">
