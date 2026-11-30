@@ -255,7 +255,7 @@ public sealed partial class MainWindow : Window
         PositionText.Text = TimeString(Model.Position);
     }
 
-    /// The album art's box: 320 px times Settings' album art size (1x-3x), shrunk to fit the stage
+    /// The album art's box: 320 px times Settings' album art size (1x-10x), shrunk to fit the stage
     /// (title and controls included) but never below the old fixed 320 px.
     private void SizeArtwork()
     {

@@ -20,7 +20,7 @@ public sealed class Settings
     public bool multichannelPcm { get; set; } = false;    // don't transcode: multichannel PCM (HDMI to an AVR)
     public double avOffsetMs { get; set; } = 0;
     public bool visualizerEnabled { get; set; } = false;
-    public double artworkScale { get; set; } = 1.0;        // album art size on the stage: 1..3 x 320 px
+    public double artworkScale { get; set; } = 1.0;        // album art size on the stage: 1..10 x 320 px
     public List<string> recentFiles { get; set; } = new();   // Open Recent, newest first (max 10)
     // stereo upmix (same keys and defaults as the Mac app's Upmix.swift)
     public int upmixMode { get; set; } = 0;              // 0 off, 1 music, 2 movies & TV, 3 wide, 4 custom

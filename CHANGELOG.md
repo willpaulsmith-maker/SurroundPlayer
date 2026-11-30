@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.2] — 2026-11-30 (Windows and Mac)
+
+### Changed
+- **Album art size now goes up to 10×** (was 3×). It still never grows past what fits in the
+  window, so towards the top of the range the cover simply fills the stage.
+
 ## [1.5.1] — 2026-11-30 (Windows and Mac)
 
 ### Added
