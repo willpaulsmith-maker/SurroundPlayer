@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.5.5</div>
+    <div class="kicker">User Manual · Version 1.6.0</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -181,6 +181,7 @@
     <tr><td>Dolby Digital / DTS transcode and passthrough</td><td>✓</td><td>✓</td></tr>
     <tr><td>Multichannel PCM, stereo upmix</td><td>✓</td><td>✓</td></tr>
     <tr><td>Loudness compensation (ISO 226)</td><td>✓ (1.5)</td><td>✓ (1.5)</td></tr>
+    <tr><td>Vinyl feel</td><td>✓ (1.6)</td><td>✓ (1.6)</td></tr>
     <tr><td>Audio track menu, cover art, folder art, cue sheets, Open Recent, visualiser</td><td>✓</td><td>✓</td></tr>
     <tr><td>Playlist remembered at launch; <code>.m3u8</code> playlists; subtitles</td><td>✓</td><td>✓</td></tr>
     <tr><td>Gapless playback between separate album files</td><td>✓</td><td>— (cue sheet tracks are gapless)</td></tr>
@@ -489,7 +490,18 @@
     It can't change tracks that pass through untouched as Dolby Digital or DTS, unless you turn passthrough off.
     Under the sliders, a <b>graph</b> shows what the filter does with your settings right now (how many dB it adds or takes
     away at each frequency) and redraws as you move a slider. While loudness is off the curve is dashed: a preview of
-    what switching it on would do.</p>
+    what switching it on would do. <b>Above 12.5&nbsp;kHz</b> (1.6), where the standard has no data, chooses what the
+    treble boost does: <i>fade to flat</i> (as before), <i>hold the 12.5&nbsp;kHz boost</i> up to 20&nbsp;kHz, or
+    <i>continue the slope</i>, never past the bass boost.</p>
+  <h3>Vinyl Feel <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.6)</span></h3>
+  <p>Makes everything the player decodes sound like a record on a turntable: the same stage as in the ISO&nbsp;226
+    Loudness program, before the loudness filter, on every channel but the subwoofer.
+    <b>Vinyl amount</b> (0&ndash;300%) adds warmth around 200&nbsp;Hz, softens the mids and top and narrows the stereo
+    (100% is subtle; the top-end cut and mid dip reach full depth only at 300%). <b>Mono bass below</b> makes the bass
+    under that frequency mono, as records are cut (below 40&nbsp;Hz it's off). <b>Warmth</b> (0&ndash;300%) adds phono-stage
+    harmonics, more on loud passages. <b>Surface noise</b> adds hiss, ticks and the odd pop while something plays, and
+    <b>Wow &amp; flutter</b> a slow pitch wobble (about 2&nbsp;ms of delay while on). Its tone shows on the Loudness graph
+    as a dashed orange line. Like loudness, it can't change tracks passed through as Dolby Digital or DTS.</p>
   <figure class="half"><img src="images/settings-loudness.png" alt="Settings: loudness, with the graph of the filter">
     <figcaption>Figure 9 — Settings ▸ Loudness, switched on, with the graph of what the filter does.</figcaption></figure>
   <figure><img src="images/loudness-curves.png" alt="Loudness correction curves" style="width:150mm">
@@ -498,7 +510,7 @@
 
   <h3>Visualiser, Album Art and Sync</h3>
   <figure class="half"><img src="images/settings-sync.png" alt="Settings: visualiser, album art and sync">
-    <figcaption>Figure 11 — Visualiser switch, album art size, audio latency and the version number.</figcaption></figure>
+    <figcaption>Figure 11 — Visualiser switch, album art size, audio latency, the version number and the link to this manual.</figcaption></figure>
   <ul>
     <li><b>Show visualiser for music</b>: the same as <kbd>V</kbd>; see chapter 8.</li>
     <li><b>Album art size</b> (1× to 4×, in quarter steps): how big the album cover is on the stage when there's no video
