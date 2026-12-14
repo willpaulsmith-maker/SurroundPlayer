@@ -8,8 +8,10 @@ The [user manual (PDF)](Surround_Player_Manual.pdf) covers installing and using 
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[Windows/SurroundPlayer-Setup-1.5.5-windows-x64.exe](Windows/SurroundPlayer-Setup-1.5.5-windows-x64.exe)** (latest) | 1.5.5 | 67 MB | `b930d774960e00b2e8edd8c4891e517cbda293e4a5442077a46c8a68f41b9a28` |
-| **[Windows/SurroundPlayer-1.5.5-windows-x64.exe](Windows/SurroundPlayer-1.5.5-windows-x64.exe)** (latest) | 1.5.5 | 73 MB | `207d2c85cf8badcf7e28588884a29d005a4298cae165a7f774caf1eecb98c697` |
+| **[Windows/SurroundPlayer-Setup-1.6.0-windows-x64.exe](Windows/SurroundPlayer-Setup-1.6.0-windows-x64.exe)** (latest) | 1.6.0 | 67 MB | `21d4535868c1a5c3650619d9cddb49e6f54c2a14ddbcd8409f894b7b3630c3d9` |
+| **[Windows/SurroundPlayer-1.6.0-windows-x64.exe](Windows/SurroundPlayer-1.6.0-windows-x64.exe)** (latest) | 1.6.0 | 73 MB | `913e80a4226c51a6d8d5f9a476241768d49f32250be5b53c0e5f1a140a3a0209` |
+| [Windows/SurroundPlayer-Setup-1.5.5-windows-x64.exe](Windows/SurroundPlayer-Setup-1.5.5-windows-x64.exe) | 1.5.5 | 67 MB | `b930d774960e00b2e8edd8c4891e517cbda293e4a5442077a46c8a68f41b9a28` |
+| [Windows/SurroundPlayer-1.5.5-windows-x64.exe](Windows/SurroundPlayer-1.5.5-windows-x64.exe) | 1.5.5 | 73 MB | `207d2c85cf8badcf7e28588884a29d005a4298cae165a7f774caf1eecb98c697` |
 | [Windows/SurroundPlayer-1.5.4-windows-x64.exe](Windows/SurroundPlayer-1.5.4-windows-x64.exe) | 1.5.4 | 73 MB | `01a17befef333e131aa975987277afeb56300f5e84f149f3166b9d52f51698b0` |
 | [Windows/SurroundPlayer-1.5.3-windows-x64.exe](Windows/SurroundPlayer-1.5.3-windows-x64.exe) | 1.5.3 | 73 MB | `a219cbd0374d4c4a108f5d920c076f9dd6d4c5c31f691f9c6e86439ba1e63075` |
 | [Windows/SurroundPlayer-1.5.2-windows-x64.exe](Windows/SurroundPlayer-1.5.2-windows-x64.exe) | 1.5.2 | 73 MB | `9191c6fe406597afed17a2859127dc4197b545f587af60dace1b485508b420ff` |
