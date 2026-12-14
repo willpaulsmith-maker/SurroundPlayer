@@ -108,6 +108,7 @@ struct SettingsView: View {
 
             Section {
                 Text("Surround Player \(Self.version)").font(.caption).foregroundStyle(.secondary)
+                Link("Open the user manual", destination: URL(string: "https://github.com/willpaulsmith-maker/SurroundPlayer/blob/releases/Surround_Player_Manual.pdf")!)
             }
         }
         .formStyle(.grouped)
@@ -168,7 +169,7 @@ struct SettingsView: View {
     }
 
     /// ISO 226 loudness compensation for everything decoded (not part of the upmix presets).
-    private var toneSection: some View {
+    @ViewBuilder private var toneSection: some View {
         Section {
             Toggle("Loudness compensation (ISO 226)", isOn: loudFlag(\.enabled))
             slider("Listening level", loudInt(\.listenDb), 10...120, step: 1) { "\(Int($0)) dB SPL" }
@@ -183,6 +184,12 @@ struct SettingsView: View {
                 .disabled(!model.loudness.enabled)
             Toggle("Extend beyond the standard's range (20-90 phon)", isOn: loudFlag(\.extrapolate))
                 .disabled(!model.loudness.enabled)
+            Picker("Above 12.5 kHz", selection: Binding(get: { model.loudness.trebleMode }, set: { model.loudness.trebleMode = $0 })) {
+                Text("Fade the boost to flat (ISO 226 has no data there)").tag(0)
+                Text("Hold the 12.5 kHz boost up to 20 kHz").tag(1)
+                Text("Continue the slope, up to the bass boost").tag(2)
+            }
+            .disabled(!model.loudness.enabled)
             LoudnessCurveView(settings: model.loudness)   // what the filter does with these settings
             note("""
             Quiet sound loses bass first, and treble to a lesser extent, to the ear (the ISO 226 equal-loudness \
@@ -194,6 +201,26 @@ struct SettingsView: View {
             Changes apply while playing.
             """)
         } header: { Text("Loudness") }
+        Section {
+            Toggle("Vinyl feel", isOn: loudFlag(\.vinyl))
+            slider("Vinyl amount", loudInt(\.vinylAmountPct), 0...300, step: 5) { "\(Int($0))%" }
+                .disabled(!model.loudness.vinyl)
+            slider("Mono bass below", loudInt(\.vinylMonoHz), 0...300, step: 10) { $0 < 40 ? "off" : "\(Int($0)) Hz" }
+                .disabled(!model.loudness.vinyl)
+            slider("Warmth", loudInt(\.vinylWarmthPct), 0...300, step: 5) { "\(Int($0))%" }
+                .disabled(!model.loudness.vinyl)
+            slider("Surface noise", loudInt(\.vinylNoisePct), 0...100, step: 5) { $0 == 0 ? "off" : "\(Int($0))%" }
+                .disabled(!model.loudness.vinyl)
+            slider("Wow & flutter", loudInt(\.vinylWowPct), 0...100, step: 5) { $0 == 0 ? "off" : "\(Int($0))%" }
+                .disabled(!model.loudness.vinyl)
+            note("""
+            Sounds like a record on a turntable: warmth around 200 Hz, softer mids and top and narrower stereo \
+            (100% is subtle; the top-end cut and mid dip reach full depth only at 300%), bass made mono below the \
+            set frequency, phono-stage harmonics, surface noise only while something plays, and a slow pitch wobble \
+            (about 2 ms of delay while on). Every channel but the subwoofer, before the loudness filter. Its tone \
+            shows on the Loudness graph as a dashed line.
+            """)
+        } header: { Text("Vinyl Feel") }
     }
 
     private func loudInt(_ kp: WritableKeyPath<LoudnessSettings, Int>) -> Binding<Double> {

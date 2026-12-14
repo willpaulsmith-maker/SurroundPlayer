@@ -212,6 +212,18 @@ typedef struct {
     int limit_db;       // 3..30: largest boost or cut at any frequency
     int extrapolate;    // evaluate the formula outside the standard's 20..90 phon range
     int keep_level;     // 1: no headroom cut (peaks go through a limiter), 0: volume lowered by the largest boost
+    // 2026-12-14, from the ISO 226 Loudness APO (v19-v25); appended, so older field offsets stay put:
+    int treble_mode;      // above 12.5 kHz (no ISO 226 data): 0 fade to flat, 1 hold the 12.5 kHz gain,
+                          // 2 continue the 10 -> 12.5 kHz slope, never past the bass boost (the 20 Hz gain)
+    int follow_volume;    // 1: listen_db is the level at full volume, and volume_db is added to it
+    float volume_db;      // the followed volume in dB (0 = full, negative below); the app reads it
+    int vinyl;            // the Vinyl feel stage, before the loudness filters
+    int vinyl_amount_pct; // 0..300: tone and narrower stereo (100 = subtle; the top-end cut and the mid dip
+                          // reach their full -2.5 / -1 dB only at 300)
+    int vinyl_mono_hz;    // bass below this is mono (< 40 = off), up to 300
+    int vinyl_warmth_pct; // 0..300: 2nd (and a little 3rd) harmonic, more on loud passages
+    int vinyl_noise_pct;  // 0..100: surface noise (hiss, ticks, pops), only while there's sound
+    int vinyl_wow_pct;    // 0..100: wow and flutter (adds about 2.4 ms of delay while on)
 } PCLoudness;
 
 PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
@@ -219,6 +231,8 @@ PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
 // 20 kHz, as it would run at `rate` (0 = 48 kHz) with these settings: for the curve in Settings.
 // Off, or listen = ref: all 0. Returns n (0 on bad arguments). (pc_loudness.c)
 PC_API int pc_loudness_curve(const PCLoudness *l, int rate, int n, double *freq_hz, double *gain_db);
+// The vinyl stage's tone in dB at n log-spaced frequencies, 20 Hz - 20 kHz (0 when it's off).
+PC_API int pc_vinyl_curve(const PCLoudness *l, int rate, int n, double *freq_hz, double *gain_db);
 
 // Gapless playback. Tell the player which file comes after the open one (NULL: none); call it
 // after each open and after each PC_EVENT_NEXT. When the current file ends, the next one's audio

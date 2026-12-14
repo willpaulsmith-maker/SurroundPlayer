@@ -718,7 +718,8 @@ static void loud_apply(PCPlayer *p, uint8_t **d, int n) {
     }
     int f = p->out_fmt == AV_SAMPLE_FMT_FLTP ? PC_LOUD_FLTP : p->out_fmt == AV_SAMPLE_FMT_FLT ? PC_LOUD_FLT
           : p->out_fmt == AV_SAMPLE_FMT_S32 ? PC_LOUD_S32 : -1;
-    if (f >= 0) pc_loud_process(p->loud, (void **)d, n, p->out_layout.nb_channels, f);
+    uint64_t mask = p->out_layout.order == AV_CHANNEL_ORDER_NATIVE ? p->out_layout.u.mask : 0;
+    if (f >= 0) pc_loud_process(p->loud, (void **)d, n, p->out_layout.nb_channels, f, mask);
 }
 
 // Feed converted samples to the output path. Returns -1 if interrupted by a seek/close.

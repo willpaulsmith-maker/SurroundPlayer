@@ -62,6 +62,13 @@ public sealed partial class PlayerModel
     public double LoudLimitDb { get => _settings.loudLimitDb; set => SetLoud(() => _settings.loudLimitDb = (int)Math.Round(value), _settings.loudLimitDb != (int)Math.Round(value)); }
     public bool LoudExtrapolate { get => _settings.loudExtrapolate; set => SetLoud(() => _settings.loudExtrapolate = value, _settings.loudExtrapolate != value); }
     public bool LoudKeepLevel { get => _settings.loudKeepLevel; set => SetLoud(() => _settings.loudKeepLevel = value, _settings.loudKeepLevel != value); }
+    public int LoudTrebleMode { get => _settings.loudTrebleMode; set { var v = Math.Clamp(value, 0, 2); SetLoud(() => _settings.loudTrebleMode = v, _settings.loudTrebleMode != v); } }
+    public bool Vinyl { get => _settings.vinylEnabled; set => SetLoud(() => _settings.vinylEnabled = value, _settings.vinylEnabled != value); }
+    public double VinylAmountPct { get => _settings.vinylAmountPct; set => SetLoud(() => _settings.vinylAmountPct = (int)Math.Round(value), _settings.vinylAmountPct != (int)Math.Round(value)); }
+    public double VinylMonoHz { get => _settings.vinylMonoHz; set => SetLoud(() => _settings.vinylMonoHz = (int)Math.Round(value), _settings.vinylMonoHz != (int)Math.Round(value)); }
+    public double VinylWarmthPct { get => _settings.vinylWarmthPct; set => SetLoud(() => _settings.vinylWarmthPct = (int)Math.Round(value), _settings.vinylWarmthPct != (int)Math.Round(value)); }
+    public double VinylNoisePct { get => _settings.vinylNoisePct; set => SetLoud(() => _settings.vinylNoisePct = (int)Math.Round(value), _settings.vinylNoisePct != (int)Math.Round(value)); }
+    public double VinylWowPct { get => _settings.vinylWowPct; set => SetLoud(() => _settings.vinylWowPct = (int)Math.Round(value), _settings.vinylWowPct != (int)Math.Round(value)); }
 
     private void SetLoud(Action assign, bool changed)
     {
@@ -85,6 +92,13 @@ public sealed partial class PlayerModel
         limit_db = _settings.loudLimitDb,
         extrapolate = _settings.loudExtrapolate ? 1 : 0,
         keep_level = _settings.loudKeepLevel ? 1 : 0,
+        treble_mode = _settings.loudTrebleMode,
+        vinyl = _settings.vinylEnabled ? 1 : 0,
+        vinyl_amount_pct = _settings.vinylAmountPct,
+        vinyl_mono_hz = _settings.vinylMonoHz,
+        vinyl_warmth_pct = _settings.vinylWarmthPct,
+        vinyl_noise_pct = _settings.vinylNoisePct,
+        vinyl_wow_pct = _settings.vinylWowPct,
     };
 
     private void PushLoudness()

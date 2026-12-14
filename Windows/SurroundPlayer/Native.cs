@@ -118,11 +118,19 @@ internal static unsafe class Native
     public struct PCLoudness
     {
         public int enabled, listen_db, ref_db, strength_pct, limit_db, extrapolate, keep_level;
+        // appended 2026-12-14 (1.6.0, from the ISO 226 Loudness APO)
+        public int treble_mode;          // above 12.5 kHz: 0 fade, 1 hold, 2 continue the slope
+        public int follow_volume;        // the Player has no volume control: always 0
+        public float volume_db;
+        public int vinyl, vinyl_amount_pct, vinyl_mono_hz, vinyl_warmth_pct, vinyl_noise_pct, vinyl_wow_pct;
     }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_loudness(IntPtr p, ref PCLoudness l);
     /// The loudness filter's response for these settings (pc_loudness.h), for the curve in Settings.
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);
+    /// The Vinyl feel's tone for these settings, drawn beside the loudness curve.
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int pc_vinyl_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);
 
     // gapless playback
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_next(IntPtr p,

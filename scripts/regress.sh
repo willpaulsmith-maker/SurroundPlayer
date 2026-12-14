@@ -348,6 +348,116 @@ ok = pk <= 0.892 and pk > 0.85 and pk2 <= 0.892 and h < -45 and q > 0.02 * 4.5
 print(('ok ' if ok else 'BAD ') + 'peak %.4f, bursts %.4f, harmonics %.1f dB, quiet part after a burst %.3f (0.02 in)' % (pk, pk2, h, q))" "$W/lb.raw" "$W/lc.raw")
     case "$r" in ok*) pass "keep level: limited, ${r#ok }";; *) fail "keep level: ${r#BAD }";; esac
 }
+SIX="$W/src.flac"; SIXARGS="--mc-pcm"; STARGS="--pcm --no-upmix"
+echo "From the ISO 226 Loudness APO: treble above 12.5 kHz, follow volume, Vinyl feel"
+# level (dB) at the given frequencies, one channel of an n-channel f32 dump, seconds 2..4
+cat > "$W/lev.py" <<'PYX'
+import sys, math
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); ch = int(sys.argv[2]); c = int(sys.argv[3]); rate = 48000
+x = a[c::ch][2 * rate:4 * rate]; m = len(x)
+out = []
+for f in map(float, sys.argv[4:]):
+    w = 2 * math.pi * f / rate
+    re = math.fsum(x[i] * math.cos(w * i) for i in range(m)); im = math.fsum(x[i] * math.sin(w * i) for i in range(m))
+    out.append('%.2f' % (10 * math.log10((re * re + im * im) / (m * m) + 1e-30)))
+print(' '.join(out))
+PYX
+# dB change per frequency against a base, each within lo,hi
+within() { # name base levels lo,hi ...
+    local r; r=$("$PY" -I -c '
+import sys
+b = [float(v) for v in sys.argv[1].split()]; x = [float(v) for v in sys.argv[2].split()]
+d = [xi - bi for xi, bi in zip(x, b)]
+rng = [tuple(map(float, r.split(","))) for r in sys.argv[3:]]
+ok = all(lo <= di <= hi for di, (lo, hi) in zip(d, rng))
+print(("ok " if ok else "BAD ") + ", ".join("%+.2f" % v for v in d))' "$2" "$3" "${@:4}")
+    case "$r" in ok*) pass "$1: ${r#ok } dB";; *) fail "$1: ${r#BAD } dB";; esac
+}
+TF="10000 12500 16000 19000"
+ff -f lavfi -i "aevalsrc=0.05*sin(2*PI*10000*t)+0.05*sin(2*PI*12500*t)+0.05*sin(2*PI*16000*t)+0.05*sin(2*PI*19000*t):s=48000:d=6:c=stereo" -t 6 -c:a flac "$W/tt.flac"
+run "$W/tt.flac" "$W/tt0.raw" $STARGS && t0=$("$PY" -I "$W/lev.py" "$W/tt0.raw" 2 0 $TF)
+for m in 0 1 2; do
+    run "$W/tt.flac" "$W/tt$m.raw" $STARGS --loudness listen=50,ref=83,keep=1,treble=$m && eval "t$((m + 1))=\$(\"\$PY\" -I \"\$W/lev.py\" \"\$W/tt$m.raw\" 2 0 \$TF)"
+done
+# listening 50 / reference 83: 10 kHz +2.4, 12.5 kHz +5.3; above: fade ~+0.9 at 16 kHz, hold ~+5.2 flat, slope +8.5 at 16 kHz, ~+10.7 at 19 kHz
+[ -n "${t0:-}" ] && {
+    within "treble above 12.5 kHz, fade to flat" "$t0" "$t1" 1.9,2.9 4.8,5.8 0.2,1.6 -0.3,0.6
+    within "treble above 12.5 kHz, hold (no dip)" "$t0" "$t2" 1.9,2.9 4.8,5.8 4.7,5.7 4.7,5.8
+    within "treble above 12.5 kHz, continue the slope (capped)" "$t0" "$t3" 1.9,2.9 4.8,5.8 7.9,9.1 9.9,11.5
+}
+# follow volume: listening 70 at full volume, the volume at -20 dB = listening 50, exactly; and it's ignored when off
+run "$W/tt.flac" "$W/fv1.raw" $STARGS --loudness listen=50,ref=83 && run "$W/tt.flac" "$W/fv2.raw" $STARGS --loudness listen=70,ref=83,follow=1,vol=-20 \
+  && run "$W/tt.flac" "$W/fv3.raw" $STARGS --loudness listen=50,ref=83,follow=0,vol=-20 && {
+    cmp -s "$W/fv1.raw" "$W/fv2.raw" && pass "follow volume: listening 70 at -20 dB is listening 50 (bit-identical)" || fail "follow volume: output differs from listening 50"
+    cmp -s "$W/fv1.raw" "$W/fv3.raw" && pass "follow volume off: the volume is ignored" || fail "follow volume off: the volume changed the output"
+}
+# vinyl tone: +1 dB at 200 Hz per 100 %, the top-end cut -2.5 dB only at 300 % (-0.8 at 100 %), mids untouched at 1 kHz
+VF="200 1000 15000"
+ff -f lavfi -i "aevalsrc=0.1*sin(2*PI*200*t)+0.1*sin(2*PI*1000*t)+0.1*sin(2*PI*15000*t):s=48000:d=6:c=stereo" -t 6 -c:a flac "$W/vt.flac"
+run "$W/vt.flac" "$W/vt0.raw" $STARGS && v0=$("$PY" -I "$W/lev.py" "$W/vt0.raw" 2 0 $VF)
+run "$W/vt.flac" "$W/vt1.raw" $STARGS --loudness on=0,vinyl=1,vamount=100,vmono=0,vwarmth=0 && v1=$("$PY" -I "$W/lev.py" "$W/vt1.raw" 2 0 $VF)
+run "$W/vt.flac" "$W/vt3.raw" $STARGS --loudness on=0,vinyl=1,vamount=300,vmono=0,vwarmth=0 && v3=$("$PY" -I "$W/lev.py" "$W/vt3.raw" 2 0 $VF)
+[ -n "${v0:-}" ] && {
+    [ -n "${v1:-}" ] && within "vinyl amount 100 %: 200 Hz, 1 kHz, 15 kHz" "$v0" "$v1" 0.75,1.25 -0.25,0.15 -1.0,-0.55
+    [ -n "${v3:-}" ] && within "vinyl amount 300 %: 200 Hz, 1 kHz, 15 kHz" "$v0" "$v3" 2.7,3.3 -0.6,0.3 -2.6,-2.0
+}
+# mono bass: a pure side signal at 60 Hz (L = -R) goes, a mono one (L = R) stays
+ff -f lavfi -i "aevalsrc=0.3*sin(2*PI*60*t)|-0.3*sin(2*PI*60*t):s=48000:d=6" -t 6 -c:a flac "$W/vs.flac"
+ff -f lavfi -i "aevalsrc=0.3*sin(2*PI*60*t)|0.3*sin(2*PI*60*t):s=48000:d=6" -t 6 -c:a flac "$W/vm.flac"
+run "$W/vs.flac" "$W/vs0.raw" $STARGS && run "$W/vs.flac" "$W/vs1.raw" $STARGS --loudness on=0,vinyl=1,vmono=150,vwarmth=0 \
+  && run "$W/vm.flac" "$W/vm0.raw" $STARGS && run "$W/vm.flac" "$W/vm1.raw" $STARGS --loudness on=0,vinyl=1,vmono=150,vwarmth=0 && {
+    within "vinyl mono bass below 150 Hz: side at 60 Hz (removed), mono at 60 Hz (kept)" \
+        "$("$PY" -I "$W/lev.py" "$W/vs0.raw" 2 0 60) $("$PY" -I "$W/lev.py" "$W/vm0.raw" 2 0 60)" \
+        "$("$PY" -I "$W/lev.py" "$W/vs1.raw" 2 0 60) $("$PY" -I "$W/lev.py" "$W/vm1.raw" 2 0 60)" -99,-20 -0.6,0.7
+}
+# warmth 100 %: 2nd harmonic of a loud tone at about -27 dB
+ff -f lavfi -i "aevalsrc=0.9*sin(2*PI*1000*t):s=48000:d=6:c=stereo" -t 6 -c:a flac "$W/vw.flac"
+run "$W/vw.flac" "$W/vw.raw" $STARGS --loudness on=0,vinyl=1,vamount=0,vmono=0,vwarmth=100 && {
+    r=$("$PY" -I "$W/lev.py" "$W/vw.raw" 2 0 1000 2000)
+    within "vinyl warmth 100 %: 2nd harmonic against the tone" "${r% *}" "${r#* }" -29,-25
+}
+# surface noise: none on silence (bit-exact zeros), about -52 dBFS on a whisper of a tone, different in each channel
+ff -f lavfi -i "anullsrc=r=48000:cl=stereo" -t 6 -c:a flac "$W/vz.flac"
+ff -f lavfi -i "aevalsrc=0.001*sin(2*PI*1000*t):s=48000:d=6:c=stereo" -t 6 -c:a flac "$W/vq.flac"
+run "$W/vz.flac" "$W/vz.raw" $STARGS --loudness on=0,vinyl=1,vnoise=100 && run "$W/vq.flac" "$W/vq.raw" $STARGS --loudness on=0,vinyl=1,vamount=0,vmono=0,vwarmth=0,vnoise=100 && {
+    r=$("$PY" -I -c "
+import sys, math
+from array import array
+z = array('f'); z.frombytes(open(sys.argv[1], 'rb').read())
+q = array('f'); q.frombytes(open(sys.argv[2], 'rb').read())
+L = q[0::2][48000:]; R = q[1::2][48000:]
+rms = 10 * math.log10(sum(v * v for v in L) / len(L))
+diff = sum(abs(a - b) for a, b in zip(L, R)) / len(L)
+ok = max(abs(v) for v in z) == 0 and -58 <= rms <= -46 and diff > 1e-4
+print(('ok ' if ok else 'BAD ') + 'silence peak %g, whisper + noise %.1f dBFS RMS (the tone alone -63), L/R differ by %.1e' % (max(abs(v) for v in z), rms, diff))" "$W/vz.raw" "$W/vq.raw")
+    case "$r" in ok*) pass "vinyl surface noise: ${r#ok }";; *) fail "vinyl surface noise: ${r#BAD }";; esac
+}
+# wow and flutter: a 1 kHz tone wanders by about 0.28 %, nothing lost or added
+ff -f lavfi -i "aevalsrc=0.5*sin(2*PI*1000*t):s=48000:d=8:c=stereo" -t 8 -c:a flac "$W/vf.flac"
+run "$W/vf.flac" "$W/vf0.raw" $STARGS && run "$W/vf.flac" "$W/vf.raw" $STARGS --loudness on=0,vinyl=1,vamount=0,vmono=0,vwarmth=0,vwow=100 && {
+    r=$("$PY" -I -c "
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); x = a[0::2]
+zs = [i - x[i] / (x[i] - x[i - 1]) for i in range(48000, len(x)) if x[i - 1] < 0 <= x[i]]
+fr = [48000 / (b - a) for a, b in zip(zs, zs[1:])]
+dev = 100 * max(max(fr) - 1000, 1000 - min(fr)) / 1000
+n0 = len(open(sys.argv[2], 'rb').read()); n1 = len(open(sys.argv[1], 'rb').read())
+ok = 0.18 <= dev <= 0.4 and n0 == n1
+print(('ok ' if ok else 'BAD ') + '%.1f - %.1f Hz (%.2f %% peak), %d bytes (want %d)' % (min(fr), max(fr), dev, n1, n0))" "$W/vf.raw" "$W/vf0.raw")
+    case "$r" in ok*) pass "vinyl wow and flutter: ${r#ok }";; *) fail "vinyl wow and flutter: ${r#BAD }";; esac
+}
+# 5.1: the LFE is left alone (no wow), the other channels are changed
+run "$SIX" "$W/v6a.raw" $SIXARGS --loudness on=0 && run "$SIX" "$W/v6b.raw" $SIXARGS --loudness on=0,vinyl=1,vamount=300,vwarmth=100 && {
+    r=$("$PY" -I -c "
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); b = array('f'); b.frombytes(open(sys.argv[2], 'rb').read())
+same = [a[c::6] == b[c::6] for c in range(6)]
+print(('ok ' if same == [False, False, False, True, False, False] else 'BAD ') + 'unchanged channels: %s' % [c for c in range(6) if same[c]])" "$W/v6a.raw" "$W/v6b.raw")
+    case "$r" in ok*) pass "vinyl 5.1: LFE untouched, ${r#ok }";; *) fail "vinyl 5.1: ${r#BAD }";; esac
+}
 # encoded paths take it too (5.1 transcode: planar float for AC3, packed s32 for DTS)
 run "$W/eac3.mkv" "$W/te1.spdif" --no-upmix --loudness listen=45 && { check_stream "loudness ac3" "$W/te1.spdif" "ac3" "5.1(side)" 6144; check_channels "loudness ac3" "$W/te1.spdif"; }
 run "$W/eac3.mkv" "$W/te2.spdif" --dts --no-upmix --loudness listen=45 && { check_stream "loudness dts" "$W/te2.spdif" "dts" "5.1(side)" 2048; check_channels "loudness dts" "$W/te2.spdif"; }

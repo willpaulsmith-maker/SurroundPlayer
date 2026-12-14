@@ -6,11 +6,12 @@ import PlayerCore
 
 struct LoudnessCurveView: View {
     let settings: LoudnessSettings
+    var volumeDb: Float = 0       // the followed volume, when Follow the volume is on
     private static let n = 160
     private static let ticks: [Double] = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]
 
     private var curve: (f: [Double], g: [Double])? {
-        var l = settings.engine
+        var l = settings.engine(volumeDb: volumeDb)
         l.enabled = 1   // as if switched on, so the sliders' effect shows while it's off (drawn as a preview)
         var f = [Double](repeating: 0, count: Self.n), g = [Double](repeating: 0, count: Self.n)
         let got = f.withUnsafeMutableBufferPointer { fp in
@@ -21,12 +22,27 @@ struct LoudnessCurveView: View {
         return got == Int32(Self.n) ? (f, g) : nil
     }
 
+    /// The Vinyl feel's tone (pc_vinyl_curve), drawn dashed beside the loudness curve when it's on.
+    private var vinylCurve: (f: [Double], g: [Double])? {
+        guard settings.vinyl else { return nil }
+        var l = settings.engine(volumeDb: volumeDb)
+        var f = [Double](repeating: 0, count: Self.n), g = [Double](repeating: 0, count: Self.n)
+        let got = f.withUnsafeMutableBufferPointer { fp in
+            g.withUnsafeMutableBufferPointer { gp in
+                pc_vinyl_curve(&l, 48000, Int32(Self.n), fp.baseAddress, gp.baseAddress)
+            }
+        }
+        return got == Int32(Self.n) ? (f, g) : nil
+    }
+
     var body: some View {
         let c = curve
+        let v = vinylCurve
         let on = settings.enabled
         Canvas { ctx, size in
             var lo = -6.0, hi = 6.0
             if let c { lo = min(lo, c.g.min() ?? 0); hi = max(hi, c.g.max() ?? 0) }
+            if let v { lo = min(lo, v.g.min() ?? 0); hi = max(hi, v.g.max() ?? 0) }
             lo = (lo / 5).rounded(.down) * 5
             hi = (hi / 5).rounded(.up) * 5
             let left = 36.0, right = 6.0, top = 6.0, bottom = 20.0
@@ -70,6 +86,16 @@ struct LoudnessCurveView: View {
             ctx.stroke(p, with: .color(on ? .accentColor : .secondary), style: StrokeStyle(lineWidth: 2, lineJoin: .round, dash: on ? [] : [2, 2]))
             ctx.draw(Text(on ? "dB, as the filter runs now" : "Off: a preview. Turn on Loudness compensation to apply it").font(.caption2).foregroundColor(.secondary),
                      at: CGPoint(x: left + pw - 2, y: top), anchor: .topTrailing)
+            if let v {
+                var vp = Path()
+                for i in 0..<Self.n {
+                    let pt = CGPoint(x: x(v.f[i]), y: y(v.g[i]))
+                    if i == 0 { vp.move(to: pt) } else { vp.addLine(to: pt) }
+                }
+                ctx.stroke(vp, with: .color(.orange), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round, dash: [4, 2]))
+                ctx.draw(Text("- - Vinyl feel tone").font(.caption2).foregroundColor(.orange),
+                         at: CGPoint(x: left + pw - 2, y: top + 13), anchor: .topTrailing)
+            }
         }
         .frame(height: 150)
         .accessibilityLabel("Loudness filter frequency response")

@@ -84,7 +84,8 @@ static int watch_devices(double seconds) {
     return 0;
 }
 
-// --loudness listen=40,ref=83,strength=100,limit=15,extrap=1,keep=1 (setting any key turns it on)
+// --loudness listen=40,ref=83,strength=100,limit=15,extrap=1,keep=1,treble=0..2,follow=1,vol=-10,
+//   vinyl=1,vamount=100,vmono=150,vwarmth=30,vnoise=0,vwow=0 (setting any key turns loudness on; on=0 for vinyl alone)
 static void parse_loudness(const char *spec, PCLoudness *l) {
     char buf[512];
     snprintf(buf, sizeof(buf), "%s", spec);
@@ -101,6 +102,15 @@ static void parse_loudness(const char *spec, PCLoudness *l) {
         else if (!strcmp(kv, "extrap")) l->extrapolate = v;
         else if (!strcmp(kv, "keep")) l->keep_level = v;
         else if (!strcmp(kv, "on")) l->enabled = v;
+        else if (!strcmp(kv, "treble")) l->treble_mode = v;          // 0 fade, 1 hold, 2 slope (above 12.5 kHz)
+        else if (!strcmp(kv, "follow")) l->follow_volume = v;
+        else if (!strcmp(kv, "vol")) l->volume_db = (float)atof(eq + 1);   // the followed volume, dB
+        else if (!strcmp(kv, "vinyl")) l->vinyl = v;
+        else if (!strcmp(kv, "vamount")) l->vinyl_amount_pct = v;
+        else if (!strcmp(kv, "vmono")) l->vinyl_mono_hz = v;
+        else if (!strcmp(kv, "vwarmth")) l->vinyl_warmth_pct = v;
+        else if (!strcmp(kv, "vnoise")) l->vinyl_noise_pct = v;
+        else if (!strcmp(kv, "vwow")) l->vinyl_wow_pct = v;
         else fprintf(stderr, "unknown loudness key %s\n", kv);
     }
 }

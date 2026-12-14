@@ -15,6 +15,8 @@ public sealed class LoudnessCurve : Grid
     private const int N = 160;
     private static readonly double[] Ticks = { 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000 };
     private readonly double[] _f = new double[N], _g = new double[N];
+    private readonly double[] _vf = new double[N], _vg = new double[N];
+    private bool _haveVinyl;   // the Vinyl feel's tone, drawn dashed when it's on
     private readonly Canvas _canvas = new();
     private readonly PlayerModel _m;
     private bool _have;
@@ -45,6 +47,10 @@ public sealed class LoudnessCurve : Grid
             l.enabled = 1;
             _have = Native.pc_loudness_curve(ref l, 48000, N, _f, _g) == N;
             if (!_have) _error = "Curve unavailable (the engine returned nothing)";
+            _haveVinyl = false;
+            if (_m.Vinyl)
+                try { _haveVinyl = Native.pc_vinyl_curve(ref l, 48000, N, _vf, _vg) == N; }
+                catch (EntryPointNotFoundException) { }
         }
         catch (DllNotFoundException) { _error = "Curve unavailable: playercore.dll not found"; }
         catch (EntryPointNotFoundException) { _error = "Curve unavailable: this playercore.dll has no pc_loudness_curve"; }
@@ -66,6 +72,7 @@ public sealed class LoudnessCurve : Grid
         // range: at least -6..+6 dB, widened to whole 5 dB steps around the curve
         double lo = -6, hi = 6;
         if (_have) foreach (var g in _g) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
+        if (_haveVinyl) foreach (var g in _vg) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
         lo = Math.Floor(lo / 5) * 5; hi = Math.Ceiling(hi / 5) * 5;
         const double left = 36, right = 6, top = 6, bottom = 20;
         double pw = w - left - right, ph = h - top - bottom;
@@ -125,5 +132,18 @@ public sealed class LoudnessCurve : Grid
         Canvas.SetLeft(cap, left + pw - cap.DesiredSize.Width - 2);
         Canvas.SetTop(cap, top);
         _canvas.Children.Add(cap);
+        if (_haveVinyl)
+        {
+            var orange = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0xC8, 0x7A, 0x2E));
+            var vpts = new PointCollection();
+            for (int i = 0; i < N; i++) vpts.Add(new Point(X(_vf[i]), Y(_vg[i])));
+            _canvas.Children.Add(new Polyline { Points = vpts, Stroke = orange, StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round,
+                                                StrokeDashArray = new DoubleCollection { 4, 2 } });
+            var vcap = new TextBlock { Text = "- - Vinyl feel tone", FontSize = 11, Foreground = orange };
+            vcap.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            Canvas.SetLeft(vcap, left + pw - vcap.DesiredSize.Width - 2);
+            Canvas.SetTop(vcap, top + cap.DesiredSize.Height);
+            _canvas.Children.Add(vcap);
+        }
     }
 }

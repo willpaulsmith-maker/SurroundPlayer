@@ -114,6 +114,13 @@ public sealed class SettingsDialog : ContentDialog
         var about = Note($"Surround Player {v?.ToString(3)}");
         about.Margin = new Thickness(0, 12, 0, 0);
         panel.Children.Add(about);
+        var manual = new HyperlinkButton
+        {
+            Content = "Open the user manual",
+            NavigateUri = new Uri("https://github.com/willpaulsmith-maker/SurroundPlayer/blob/releases/Surround_Player_Manual.pdf"),
+            Padding = new Thickness(0),
+        };
+        panel.Children.Add(manual);
         Content = new ScrollViewer { Content = panel, MaxHeight = 640 };
 
         Load();
@@ -247,6 +254,8 @@ public sealed class SettingsDialog : ContentDialog
     private readonly CheckBox _loudOn = new() { Content = "Loudness compensation (ISO 226)" };
     private readonly CheckBox _loudExtrap = new() { Content = "Extrapolate beyond the standard's 20-90 phon range" };
     private readonly CheckBox _loudKeep = new() { Content = "Keep level (limit peaks instead of lowering the volume)" };
+    private readonly ComboBox _loudTreble = new() { Header = "Above 12.5 kHz", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _vinylOn = new() { Content = "Vinyl feel" };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
     private LoudnessCurve? _curve;   // redrawn directly after every loudness change
 
@@ -282,6 +291,12 @@ public sealed class SettingsDialog : ContentDialog
         AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");
         _loud.Children.Add(_loudExtrap);
         _loud.Children.Add(_loudKeep);
+        foreach (var t in new[] { "Fade the boost to flat (ISO 226 has no data there)", "Hold the 12.5 kHz boost up to 20 kHz",
+                                  "Continue the slope, up to the bass boost" })
+            _loudTreble.Items.Add(t);
+        ToolTipService.SetToolTip(_loudTreble, "ISO 226 has no data above 12.5 kHz: fade the treble boost to flat, hold it, or carry on its slope (never past the bass boost).");
+        _loudTreble.SelectionChanged += (_, _) => { if (!_loading && _loudTreble.SelectedIndex >= 0) { _m.LoudTrebleMode = _loudTreble.SelectedIndex; _curve?.Update(); } };
+        _loud.Children.Add(_loudTreble);
         _curve = new LoudnessCurve(_m);   // what the filter does with these settings
         _loud.Children.Add(_curve);
         _loudOn.Click += (_, _) => { if (!_loading) { _m.LoudEnabled = _loudOn.IsChecked == true; _curve?.Update(); } };
@@ -295,6 +310,28 @@ public sealed class SettingsDialog : ContentDialog
             "upmixed stereo and native 5.1/7.1, whatever the output. Tracks passed through untouched as Dolby Digital or " +
             "DTS can't be changed; turn pass-through off above to apply it to them too. Changes apply while playing."));
         panel.Children.Add(_loud);
+
+        // Vinyl feel (1.6.0): the same stage as the ISO 226 Loudness program, before the loudness filter
+        panel.Children.Add(Section("Vinyl Feel"));
+        var vin = new StackPanel { Spacing = 10 };
+        var into = _loud;   // AddLoudSlider adds to _loud: build the vinyl rows there, then move them
+        int first = _loud.Children.Count;
+        AddLoudSlider("Vinyl amount", 0, 300, 5, () => _m.VinylAmountPct, v => _m.VinylAmountPct = v, v => $"{v:0} %");
+        AddLoudSlider("Mono bass below", 0, 300, 10, () => _m.VinylMonoHz, v => _m.VinylMonoHz = v, v => v < 40 ? "off" : $"{v:0} Hz");
+        AddLoudSlider("Warmth", 0, 300, 5, () => _m.VinylWarmthPct, v => _m.VinylWarmthPct = v, v => $"{v:0} %");
+        AddLoudSlider("Surface noise", 0, 100, 5, () => _m.VinylNoisePct, v => _m.VinylNoisePct = v, v => v == 0 ? "off" : $"{v:0} %");
+        AddLoudSlider("Wow & flutter", 0, 100, 5, () => _m.VinylWowPct, v => _m.VinylWowPct = v, v => v == 0 ? "off" : $"{v:0} %");
+        var rows = new List<UIElement>();
+        while (into.Children.Count > first) { rows.Add(into.Children[first]); into.Children.RemoveAt(first); }
+        vin.Children.Add(_vinylOn);
+        foreach (var r in rows) vin.Children.Add(r);
+        _vinylOn.Click += (_, _) => { if (!_loading) { _m.Vinyl = _vinylOn.IsChecked == true; _curve?.Update(); } };
+        vin.Children.Add(Note(
+            "Sounds like a record on a turntable: warmth around 200 Hz, softer mids and top and narrower stereo (100% is " +
+            "subtle; the top-end cut and mid dip reach full depth only at 300%), bass made mono below the set frequency, " +
+            "phono-stage harmonics, surface noise only while something plays, and a slow pitch wobble (about 2 ms of delay " +
+            "while on). Every channel but the subwoofer, before the loudness filter. Its tone shows on the Loudness graph as a dashed line."));
+        panel.Children.Add(vin);
     }
 
     private void LoadLoudness()
@@ -304,6 +341,8 @@ public sealed class SettingsDialog : ContentDialog
         _loudOn.IsChecked = _m.LoudEnabled;
         _loudExtrap.IsChecked = _m.LoudExtrapolate;
         _loudKeep.IsChecked = _m.LoudKeepLevel;
+        _loudTreble.SelectedIndex = _m.LoudTrebleMode;
+        _vinylOn.IsChecked = _m.Vinyl;
         foreach (var (slider, label, get, format) in _loudSliders)
         {
             slider.Value = get();

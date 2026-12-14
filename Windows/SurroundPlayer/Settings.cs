@@ -40,6 +40,14 @@ public sealed class Settings
     public int loudLimitDb { get; set; } = 15;           // 3..30
     public bool loudExtrapolate { get; set; } = true;
     public bool loudKeepLevel { get; set; } = true;      // limit peaks instead of lowering the volume
+    public int loudTrebleMode { get; set; } = 0;         // above 12.5 kHz: 0 fade to flat, 1 hold, 2 continue the slope (1.6.0)
+    // Vinyl feel (1.6.0, from the ISO 226 Loudness APO): before the loudness filter
+    public bool vinylEnabled { get; set; } = false;
+    public int vinylAmountPct { get; set; } = 100;       // 0..300
+    public int vinylMonoHz { get; set; } = 150;          // < 40 = off
+    public int vinylWarmthPct { get; set; } = 30;        // 0..300
+    public int vinylNoisePct { get; set; } = 0;          // 0..100
+    public int vinylWowPct { get; set; } = 0;            // 0..100
     public double upmixRearDelayMs { get; set; } = 10;
     public int upmixRearHighcutHz { get; set; } = 7000;  // 0 = off
     public UpmixValues? upmixCustom { get; set; }        // the Custom profile, kept while a preset is chosen
