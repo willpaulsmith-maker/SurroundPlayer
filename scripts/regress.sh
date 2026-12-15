@@ -476,5 +476,25 @@ print(('ok ' if len(x) == 2880000 and step < 0.05 else 'BAD ') + '%d frames, lar
 # passthrough can't be changed: still the source's own packets
 run "$W/ac3.mkv" "$W/te3.spdif" --no-upmix --loudness listen=45 && check_passthrough "loudness ac3 pass (untouched)" "$W/te3.spdif" "$W/ac3.mkv" ac3
 
+echo "Pre-gain (headroom): decoded audio turned down before everything"
+run "$W/vt.flac" "$W/pg0.raw" $STARGS --pregain 0 && cmp -s "$W/vt0.raw" "$W/pg0.raw" \
+  && pass "pre-gain 0 dB: bit-identical to none" || fail "pre-gain 0 dB changed the output"
+run "$W/vt.flac" "$W/pg6.raw" $STARGS --pregain -6 && [ -n "${v0:-}" ] \
+  && within "pre-gain -6 dB, stereo PCM: 200 Hz, 1 kHz, 15 kHz" "$v0" "$("$PY" -I "$W/lev.py" "$W/pg6.raw" 2 0 $VF)" -6.05,-5.95 -6.05,-5.95 -6.05,-5.95
+run "$W/vt.flac" "$W/pgu0.raw" --mc-pcm --upmix && run "$W/vt.flac" "$W/pgu6.raw" --mc-pcm --upmix --pregain -6 \
+  && within "pre-gain -6 dB, before the upmix: front left 200 Hz, 1 kHz" "$("$PY" -I "$W/lev.py" "$W/pgu0.raw" 6 0 200 1000)" \
+       "$("$PY" -I "$W/lev.py" "$W/pgu6.raw" 6 0 200 1000)" -6.1,-5.9 -6.1,-5.9
+run "$SIX" "$W/pgm0.raw" --mc-pcm --no-upmix && run "$SIX" "$W/pgm6.raw" --mc-pcm --no-upmix --pregain -6 \
+  && within "pre-gain -6 dB, native 5.1 PCM: FL 300 Hz, SR 1300 Hz" "$("$PY" -I "$W/lev.py" "$W/pgm0.raw" 6 0 300) $("$PY" -I "$W/lev.py" "$W/pgm0.raw" 6 5 1300)" \
+       "$("$PY" -I "$W/lev.py" "$W/pgm6.raw" 6 0 300) $("$PY" -I "$W/lev.py" "$W/pgm6.raw" 6 5 1300)" -6.05,-5.95 -6.05,-5.95
+for c in ac3 dts; do   # the encoders' formats: AC3 float planar, DTS s32
+    a=""; [ $c = dts ] && a="--dts"
+    run "$W/src.flac" "$W/pg$c.spdif" $a --no-passthrough && run "$W/src.flac" "$W/pg${c}6.spdif" $a --no-passthrough --pregain -6 && {
+        ff -f spdif -i "$W/pg$c.spdif" -ac 6 -f f32le "$W/pg$c.raw"; ff -f spdif -i "$W/pg${c}6.spdif" -ac 6 -f f32le "$W/pg${c}6.raw"
+        within "pre-gain -6 dB, $c transcode: FL 300 Hz" "$("$PY" -I "$W/lev.py" "$W/pg$c.raw" 6 0 300)" "$("$PY" -I "$W/lev.py" "$W/pg${c}6.raw" 6 0 300)" -6.2,-5.8
+    }
+done
+run "$W/ac3.mkv" "$W/pgp.spdif" --no-upmix --pregain -6 && check_passthrough "pre-gain: ac3 passthrough untouched" "$W/pgp.spdif" "$W/ac3.mkv" ac3
+
 [ $FAIL = 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
 exit $FAIL

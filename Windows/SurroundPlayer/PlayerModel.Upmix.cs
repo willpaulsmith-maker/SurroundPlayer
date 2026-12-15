@@ -69,6 +69,8 @@ public sealed partial class PlayerModel
     public double VinylWarmthPct { get => _settings.vinylWarmthPct; set => SetLoud(() => _settings.vinylWarmthPct = (int)Math.Round(value), _settings.vinylWarmthPct != (int)Math.Round(value)); }
     public double VinylNoisePct { get => _settings.vinylNoisePct; set => SetLoud(() => _settings.vinylNoisePct = (int)Math.Round(value), _settings.vinylNoisePct != (int)Math.Round(value)); }
     public double VinylWowPct { get => _settings.vinylWowPct; set => SetLoud(() => _settings.vinylWowPct = (int)Math.Round(value), _settings.vinylWowPct != (int)Math.Round(value)); }
+    // pre-gain (headroom, 1.6.1): decoded audio turned down before everything; independent of the loudness switch
+    public double PreGainDb { get => _settings.preGainDb; set { var v = Math.Clamp((int)Math.Round(value), -12, 0); SetLoud(() => _settings.preGainDb = v, _settings.preGainDb != v); } }
 
     private void SetLoud(Action assign, bool changed)
     {
@@ -105,6 +107,7 @@ public sealed partial class PlayerModel
     {
         var l = LoudnessEngine;
         Native.pc_player_set_loudness(_player, ref l);
+        Native.pc_player_set_pregain(_player, Math.Clamp(_settings.preGainDb, -12, 0));
     }
 
     /// Moving a setting turns a preset into Custom (the Mac does the same).

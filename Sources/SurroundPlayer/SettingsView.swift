@@ -180,6 +180,9 @@ struct SettingsView: View {
                 .disabled(!model.loudness.enabled)
             slider("Max boost / cut", loudInt(\.limitDb), 3...30, step: 1) { "\(Int($0)) dB" }
                 .disabled(!model.loudness.enabled)
+            // pre-gain (headroom, 1.6.1): before everything decoded; works with loudness off too
+            slider("Pre-gain", loudInt(\.preGainDb), -12...0, step: 1) { $0 == 0 ? "0 dB (off)" : "\(Int($0)) dB" }
+                .help("Headroom: turns decoded audio down before everything (the upmix, loudness, Vinyl, the encoder), so their boosts have room and the limiters rarely act. Make up the level on the amplifier. Passthrough is untouched.")
             Toggle("Keep overall level (peaks are limited)", isOn: loudFlag(\.keepLevel))
                 .disabled(!model.loudness.enabled)
             Toggle("Extend beyond the standard's range (20-90 phon)", isOn: loudFlag(\.extrapolate))

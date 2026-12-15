@@ -289,6 +289,8 @@ public sealed class SettingsDialog : ContentDialog
         AddLoudSlider("Reference level", 10, 120, 1, () => _m.LoudRefDb, v => _m.LoudRefDb = v, v => $"{v:0} dB SPL");
         AddLoudSlider("Strength", 0, 100, 5, () => _m.LoudStrengthPct, v => _m.LoudStrengthPct = v, v => $"{v:0} %");
         AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");
+        // pre-gain (headroom): before everything decoded (the upmix, loudness, Vinyl, the encoder); works with loudness off too
+        AddLoudSlider("Pre-gain (headroom, before everything)", -12, 0, 1, () => _m.PreGainDb, v => _m.PreGainDb = v, v => v == 0 ? "0 dB (off)" : $"{v:0} dB");
         _loud.Children.Add(_loudExtrap);
         _loud.Children.Add(_loudKeep);
         foreach (var t in new[] { "Fade the boost to flat (ISO 226 has no data there)", "Hold the 12.5 kHz boost up to 20 kHz",

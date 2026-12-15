@@ -51,6 +51,13 @@ docs; this file is the context for continuing development.
   treble, follow, vol, vinyl, vamount, vmono, vwarmth, vnoise, vwow. About: "Open the user manual" (releases-branch PDF).
   The Player has no volume control, so follow_volume stays 0 there.
 
+- **Pre-gain (2026-12-15, 1.6.1):** `pc_player_set_pregain(p, db)` (-12..0, live): `pregain_apply` in engine.c on the
+  freshly swr-converted samples (`audio_frame` and the drain), so before the upmix graph (its own alimiter), loudness,
+  Vinyl and the encoder; ramped per call; FLTP / FLT / S32 (`pre_mdb` atomic, `pre_now`). 0 dB bit-exact; passthrough has
+  no stage. Apps keep it with the loudness settings (`preGainDb`, not in PCLoudness). `pcdump --pregain DB`; regress
+  "Pre-gain". Here (FFmpeg 6.1) the "gapless ac3 upmix" check is flaky with and without this change (the join sometimes
+  doesn't happen in the dump); fine on the macOS CI.
+
 ## Status and next step (updated 2026-11-17)
 - **macOS: done.** Apple Silicon, Intel and universal builds; see the sections below.
 - **Next: Windows 11 port.** The engine was restructured for it: portable core +

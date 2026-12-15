@@ -227,6 +227,9 @@ typedef struct {
 } PCLoudness;
 
 PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
+// Pre-gain (headroom), -12..0 dB: decoded audio turned down before everything (the upmix, loudness, Vinyl, the
+// encoder), so their boosts have room and the limiters rarely act. Live, ramped; 0 = bit-exact; passthrough untouched.
+PC_API void pc_player_set_pregain(PCPlayer *p, float db);
 // The loudness filter's response in dB (preamp included) at `n` log-spaced frequencies from 20 Hz to
 // 20 kHz, as it would run at `rate` (0 = 48 kHz) with these settings: for the curve in Settings.
 // Off, or listen = ref: all 0. Returns n (0 on bad arguments). (pc_loudness.c)

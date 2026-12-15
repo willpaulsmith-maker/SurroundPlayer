@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.6.0</div>
+    <div class="kicker">User Manual · Version 1.6.1</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -486,7 +486,10 @@
     ears (10&ndash;120&nbsp;dB SPL) and <b>Reference level</b> to the level the material was balanced at (about 83&nbsp;dB for cinema;
     lower for much music), and the filter puts back what the ear is missing. Listening equal to reference does nothing.
     <b>Strength</b> scales the correction and <b>Max boost / cut</b> limits it. <b>Keep overall level</b> limits peaks instead of
-    lowering the volume by the largest boost. It works on everything the player decodes: stereo, upmixed stereo and native 5.1/7.1.
+    lowering the volume by the largest boost. <b>Pre-gain</b> (1.6.1, 0 to &minus;12&nbsp;dB, default 0 = off) turns everything
+    the player decodes down <b>before</b> all the processing (the upmix, loudness, Vinyl and the encoder), so the boosts have
+    room and the limiters rarely have to squeeze loud passages; make up the level on your amplifier. It works with loudness
+    off too, and passthrough stays untouched. It works on everything the player decodes: stereo, upmixed stereo and native 5.1/7.1.
     It can't change tracks that pass through untouched as Dolby Digital or DTS, unless you turn passthrough off.
     Under the sliders, a <b>graph</b> shows what the filter does with your settings right now (how many dB it adds or takes
     away at each frequency) and redraws as you move a slider. While loudness is off the curve is dashed: a preview of

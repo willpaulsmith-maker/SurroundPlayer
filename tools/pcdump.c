@@ -146,6 +146,7 @@ int main(int argc, char **argv) {
     const char *media = argv[play ? 2 : 1];
     if (!play) cfg.dump_path = argv[2];
     double seconds = 0;
+    float pregain = 0;
     int debug = 0, sub_track = -2;
     // stereo upmix: the apps' "Music" preset unless --upmix-set changes it
     PCUpmix up = { .enabled = 0, .include_video = 1, .surround_db = -3, .center = 0.5f, .width = 0.5f, .lfe_db = -6,
@@ -172,6 +173,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--no-upmix")) no_upmix = 1;
         else if (!strcmp(argv[i], "--loud-toggle-ms") && i + 1 < argc) loud_toggle_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--loudness") && i + 1 < argc) parse_loudness(argv[++i], &loud);
+        else if (!strcmp(argv[i], "--pregain") && i + 1 < argc) pregain = (float)atof(argv[++i]);   // dB, -12..0
         else if (!strcmp(argv[i], "--upmix-set") && i + 1 < argc) {
             up.enabled = 1;
             char buf[512];
@@ -200,6 +202,7 @@ int main(int argc, char **argv) {
     pc_player_set_callbacks(p, on_frame, on_event, &frames);
     pc_player_set_upmix(p, &up);
     pc_player_set_loudness(p, &loud);
+    pc_player_set_pregain(p, pregain);
     char err[512];
     if (pc_player_open(p, media, &cfg, 0, err, sizeof(err)) != 0) { fprintf(stderr, "open failed: %s\n", err); return 2; }
     if (then_media) pc_player_set_next(p, then_media);

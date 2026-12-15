@@ -125,6 +125,7 @@ internal static unsafe class Native
         public int vinyl, vinyl_amount_pct, vinyl_mono_hz, vinyl_warmth_pct, vinyl_noise_pct, vinyl_wow_pct;
     }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_loudness(IntPtr p, ref PCLoudness l);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_pregain(IntPtr p, float db);
     /// The loudness filter's response for these settings (pc_loudness.h), for the curve in Settings.
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);

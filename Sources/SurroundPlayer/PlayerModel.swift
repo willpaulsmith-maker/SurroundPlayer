@@ -142,6 +142,7 @@ final class PlayerModel: ObservableObject {
             loudness.save(.standard)
             var l = loudness.engine
             pc_player_set_loudness(player, &l)
+            pc_player_set_pregain(player, Float(min(0, max(-12, loudness.preGainDb))))
         }
     }
     /// The open file is being upmixed right now (stereo source, surround output, upmix on).
@@ -323,6 +324,7 @@ final class PlayerModel: ObservableObject {
         pc_player_set_upmix(player, &up)
         var loud = loudness.engine
         pc_player_set_loudness(player, &loud)
+        pc_player_set_pregain(player, Float(min(0, max(-12, loudness.preGainDb))))
         refreshDevices()
         watchDevices()
         syncVideoSink()

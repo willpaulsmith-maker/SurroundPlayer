@@ -22,6 +22,7 @@ struct LoudnessSettings: Equatable {
     var vinylWarmthPct = 30     // 0...300
     var vinylNoisePct = 0       // 0...100
     var vinylWowPct = 0         // 0...100
+    var preGainDb = 0           // -12...0: pre-gain (headroom) before everything (pc_player_set_pregain; not in PCLoudness)
 
     /// The engine's settings, with the followed volume (dB, 0 = full).
     func engine(volumeDb: Float = 0) -> PCLoudness {
@@ -63,6 +64,7 @@ struct LoudnessSettings: Equatable {
         s.vinylWarmthPct = d.object(forKey: "vinylWarmthPct") as? Int ?? s.vinylWarmthPct
         s.vinylNoisePct = d.object(forKey: "vinylNoisePct") as? Int ?? s.vinylNoisePct
         s.vinylWowPct = d.object(forKey: "vinylWowPct") as? Int ?? s.vinylWowPct
+        s.preGainDb = min(0, max(-12, d.object(forKey: "preGainDb") as? Int ?? s.preGainDb))
         return s
     }
 
@@ -82,5 +84,6 @@ struct LoudnessSettings: Equatable {
         d.set(vinylWarmthPct, forKey: "vinylWarmthPct")
         d.set(vinylNoisePct, forKey: "vinylNoisePct")
         d.set(vinylWowPct, forKey: "vinylWowPct")
+        d.set(preGainDb, forKey: "preGainDb")
     }
 }

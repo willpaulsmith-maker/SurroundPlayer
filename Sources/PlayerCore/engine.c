@@ -281,6 +281,8 @@ struct PCPlayer {
     PCLoudness loudness;
     _Atomic int loud_gen;
     int loud_gen_seen;
+    _Atomic int pre_mdb;    // pre-gain in milli-dB (-12000..0), pc_player_set_pregain
+    float pre_now;          // audio thread: the linear pre-gain reached
 
     // gapless (pc_player_set_next). The timeline runs on across files: a file's pts are its own
     // (pts - start) plus the offset of the point where it joined.
@@ -359,6 +361,7 @@ PCPlayer *pc_player_create(void) {
     p->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     p->loud_gen_seen = -1;
+    p->pre_now = 1.0f;
     p->tap = av_calloc(TAP_FRAMES * 2, sizeof(float));
     p->astream = p->vstream = -1;
     p->cur_sub = p->sub_last_track = -1;
@@ -722,6 +725,35 @@ static void loud_apply(PCPlayer *p, uint8_t **d, int n) {
     if (f >= 0) pc_loud_process(p->loud, (void **)d, n, p->out_layout.nb_channels, f, mask);
 }
 
+// The pre-gain on freshly converted samples (before the upmix, loudness, Vinyl and the encoder), ramped linearly
+// from where it was. Float planar or interleaved, or s32 (exclusive PCM). 0 dB: untouched (bit-exact).
+static void pregain_apply(PCPlayer *p, uint8_t **d, int n, enum AVSampleFormat fmt, int ch) {
+    float want = powf(10.0f, atomic_load(&p->pre_mdb) / 20000.0f), g0 = p->pre_now;
+    if ((want == 1.0f && g0 == 1.0f) || n <= 0) return;
+    float dg = (want - g0) / n;
+    if (fmt == AV_SAMPLE_FMT_FLTP) {
+        for (int c = 0; c < ch; c++) {
+            float *x = (float *)d[c];
+            for (int i = 0; i < n; i++) x[i] *= g0 + dg * (i + 1);
+        }
+    } else if (fmt == AV_SAMPLE_FMT_FLT) {
+        float *x = (float *)d[0];
+        for (int i = 0; i < n; i++) {
+            float g = g0 + dg * (i + 1);
+            for (int c = 0; c < ch; c++) x[(size_t)i * ch + c] *= g;
+        }
+    } else if (fmt == AV_SAMPLE_FMT_S32) {
+        int32_t *x = (int32_t *)d[0];
+        for (int i = 0; i < n; i++) {
+            double g = g0 + dg * (i + 1);
+            for (int c = 0; c < ch; c++) x[(size_t)i * ch + c] = (int32_t)lrint(x[(size_t)i * ch + c] * g);   // |g| <= 1
+        }
+    } else {
+        return;   // (no other output format is used)
+    }
+    p->pre_now = want;
+}
+
 // Feed converted samples to the output path. Returns -1 if interrupted by a seek/close.
 static int deliver(PCPlayer *p, uint8_t **data, int n, int serial) {
     loud_apply(p, data, n);
@@ -828,6 +860,7 @@ static int audio_frame(PCPlayer *p, AVFrame *f, int serial) {
         if (max_up <= 0 || ensure_cvt(p, max_up) < 0) return 0;
         int nu = swr_convert(p->swr, p->cvt, max_up, (const uint8_t **)f->extended_data, f->nb_samples);
         if (nu <= 0) return 0;
+        pregain_apply(p, p->cvt, nu, AV_SAMPLE_FMT_FLTP, 2);   // (the upmix takes stereo float planar)
         return upmix_feed(p, p->cvt, nu, isnan(pts) ? NAN : pts - (double)delay / p->out_rate, serial);
     }
     if (!isnan(pts)) {
@@ -842,6 +875,7 @@ static int audio_frame(PCPlayer *p, AVFrame *f, int serial) {
     if (max_out <= 0 || ensure_cvt(p, max_out) < 0) return 0;
     int n = swr_convert(p->swr, p->cvt, max_out, (const uint8_t **)f->extended_data, f->nb_samples);
     if (n <= 0) return 0;
+    pregain_apply(p, p->cvt, n, p->out_fmt, p->out_layout.nb_channels);
     return deliver(p, p->cvt, n, serial);
 }
 
@@ -857,6 +891,10 @@ static void audio_drain(PCPlayer *p, AVFrame *frame, int serial) {
             int max_out = swr_get_out_samples(p->swr, 0);
             if (max_out > 0 && ensure_cvt(p, max_out) == 0) {
                 int n = swr_convert(p->swr, p->cvt, max_out, NULL, 0);
+                if (n > 0) {
+                    if (p->upmixing) pregain_apply(p, p->cvt, n, AV_SAMPLE_FMT_FLTP, 2);
+                    else pregain_apply(p, p->cvt, n, p->out_fmt, p->out_layout.nb_channels);
+                }
                 if (n > 0 && (p->upmixing ? upmix_feed(p, p->cvt, n, NAN, serial) : deliver(p, p->cvt, n, serial)) < 0)
                     return;
             }
@@ -2000,6 +2038,14 @@ void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l) {
     p->loudness = v;
     pc_mutex_unlock(&p->upmix_lock);
     atomic_fetch_add(&p->loud_gen, 1);
+}
+
+void pc_player_set_pregain(PCPlayer *p, float db) {
+    if (!p) return;
+    if (!(db == db)) db = 0;
+    if (db < -12) db = -12;
+    if (db > 0) db = 0;
+    atomic_store(&p->pre_mdb, (int)lrintf(db * 1000.0f));
 }
 
 int pc_player_upmix_active(PCPlayer *p) { return p->is_open && p->upmixing; }
