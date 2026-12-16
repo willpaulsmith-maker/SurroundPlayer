@@ -25,7 +25,7 @@ public sealed class LoudnessCurve : Grid
     public LoudnessCurve(PlayerModel model)
     {
         _m = model;
-        Height = 150;
+        Height = 168;
         Margin = new Thickness(0, 4, 0, 0);
         Children.Add(_canvas);
         SizeChanged += (_, _) => Draw();
@@ -74,7 +74,7 @@ public sealed class LoudnessCurve : Grid
         if (_have) foreach (var g in _g) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
         if (_haveVinyl) foreach (var g in _vg) { lo = Math.Min(lo, g); hi = Math.Max(hi, g); }
         lo = Math.Floor(lo / 5) * 5; hi = Math.Ceiling(hi / 5) * 5;
-        const double left = 36, right = 6, top = 6, bottom = 20;
+        const double left = 36, right = 6, top = 24, bottom = 20;   // the captions have their own row above the plot
         double pw = w - left - right, ph = h - top - bottom;
         double X(double f) => left + pw * Math.Log(f / 20.0) / Math.Log(1000.0);
         double Y(double db) => top + ph * (hi - db) / (hi - lo);
@@ -128,9 +128,8 @@ public sealed class LoudnessCurve : Grid
         if (!on) line.StrokeDashArray = new DoubleCollection { 2, 2 };
         _canvas.Children.Add(line);
         var cap = new TextBlock { Text = on ? "dB, as the filter runs now" : "Off: a preview. Tick Loudness compensation to apply it", FontSize = 11, Foreground = text };
-        cap.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        Canvas.SetLeft(cap, left + pw - cap.DesiredSize.Width - 2);
-        Canvas.SetTop(cap, top);
+        Canvas.SetLeft(cap, left);
+        Canvas.SetTop(cap, 0);
         _canvas.Children.Add(cap);
         if (_haveVinyl)
         {
@@ -142,7 +141,7 @@ public sealed class LoudnessCurve : Grid
             var vcap = new TextBlock { Text = "- - Vinyl feel tone", FontSize = 11, Foreground = orange };
             vcap.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             Canvas.SetLeft(vcap, left + pw - vcap.DesiredSize.Width - 2);
-            Canvas.SetTop(vcap, top + cap.DesiredSize.Height);
+            Canvas.SetTop(vcap, 0);   // same row, at the right
             _canvas.Children.Add(vcap);
         }
     }

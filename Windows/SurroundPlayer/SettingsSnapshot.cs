@@ -39,6 +39,7 @@ internal static class SettingsSnapshot
         model.LoudEnabled = true;    // scratch settings: show the graph as it runs
         model.LoudListenDb = 50;
         model.LoudFollowVolume = true;
+        model.Vinyl = true;          // its tone and caption on the graph too
         var dlg = new SettingsDialog(model, host.XamlRoot);
         var scroll = (ScrollViewer)dlg.Content;
         var panel = (StackPanel)scroll.Content;

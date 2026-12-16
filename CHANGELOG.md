@@ -8,6 +8,10 @@
   curve starts at 100%. Dolby Digital, DTS and multichannel PCM, which Windows can't turn down, are turned
   down (and muted) by the player to match, also with loudness off. Passthrough stays untouched.
 
+### Fixed
+- **Windows:** with Vinyl feel on, the loudness graph's orange caption was drawn on top of the white one.
+  Both now sit side by side above the graph, clear of the curve.
+
 The Mac app has no changes in this version.
 
 ## [1.6.1] — 2026-12-15
