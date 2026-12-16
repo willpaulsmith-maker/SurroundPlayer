@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.6.1</div>
+    <div class="kicker">User Manual · Version 1.7.0</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -496,6 +496,12 @@
     what switching it on would do. <b>Above 12.5&nbsp;kHz</b> (1.6), where the standard has no data, chooses what the
     treble boost does: <i>fade to flat</i> (as before), <i>hold the 12.5&nbsp;kHz boost</i> up to 20&nbsp;kHz, or
     <i>continue the slope</i>, never past the bass boost.</p>
+  <p><b>Follow Windows volume</b> (1.7, Windows) links the filter to the volume slider of the output. The Listening slider becomes
+    <b>Level at full volume</b>: set it to how loud it is with Windows at 100% and your amplifier at its usual setting. Turning
+    Windows down then adds more correction, and the number beside the slider shows the level in use now. Set it equal to the
+    reference level and the curve starts flat at full volume. Windows can't turn down Dolby Digital, DTS or multichannel PCM, so
+    the player does it, up to half a second after you move the slider, and even with loudness off. Tracks that pass through
+    untouched ignore the slider and play at full level; turn passthrough off to include them.</p>
   <h3>Vinyl Feel <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.6)</span></h3>
   <p>Makes everything the player decodes sound like a record on a turntable: the same stage as in the ISO&nbsp;226
     Loudness program, before the loudness filter, on every channel but the subwoofer.

@@ -63,6 +63,7 @@ add_library(playercore_win STATIC
     "${PC_DIR}/pc_upmix.c"
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/platform/windows/audio_wasapi.c"
+    "${PC_DIR}/platform/windows/endpoint_volume.c"
     "${PC_DIR}/platform/windows/video_d3d11.c")
 target_include_directories(playercore_win PUBLIC "${PC_DIR}" "${PC_DIR}/include")
 target_compile_definitions(playercore_win PUBLIC _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)
@@ -77,6 +78,7 @@ add_library(playercore SHARED
     "${PC_DIR}/pc_upmix.c"
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/platform/windows/audio_wasapi.c"
+    "${PC_DIR}/platform/windows/endpoint_volume.c"
     "${PC_DIR}/platform/windows/video_d3d11.c")
 target_include_directories(playercore PRIVATE "${PC_DIR}" "${PC_DIR}/include")
 target_compile_definitions(playercore PRIVATE PC_BUILD_DLL _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)

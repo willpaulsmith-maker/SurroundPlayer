@@ -41,6 +41,7 @@ public sealed class Settings
     public bool loudExtrapolate { get; set; } = true;
     public bool loudKeepLevel { get; set; } = true;      // limit peaks instead of lowering the volume
     public int loudTrebleMode { get; set; } = 0;         // above 12.5 kHz: 0 fade to flat, 1 hold, 2 continue the slope (1.6.0)
+    public bool loudFollowVolume { get; set; } = false;  // loudListenDb is the level at full Windows volume; the player obeys the slider in every mode it decodes (1.7.0)
     // Vinyl feel (1.6.0, from the ISO 226 Loudness APO): before the loudness filter
     public bool vinylEnabled { get; set; } = false;
     public int vinylAmountPct { get; set; } = 100;       // 0..300

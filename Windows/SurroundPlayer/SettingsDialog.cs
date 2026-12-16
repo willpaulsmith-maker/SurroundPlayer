@@ -252,6 +252,9 @@ public sealed class SettingsDialog : ContentDialog
 
     private readonly StackPanel _loud = new() { Spacing = 10 };
     private readonly CheckBox _loudOn = new() { Content = "Loudness compensation (ISO 226)" };
+    private readonly CheckBox _loudFollow = new() { Content = "Follow Windows volume" };
+    private Slider? _listen;          // "Listening level", or "Level at full volume" while following
+    private TextBlock? _listenLabel;
     private readonly CheckBox _loudExtrap = new() { Content = "Extrapolate beyond the standard's 20-90 phon range" };
     private readonly CheckBox _loudKeep = new() { Content = "Keep level (limit peaks instead of lowering the volume)" };
     private readonly ComboBox _loudTreble = new() { Header = "Above 12.5 kHz", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -274,10 +277,9 @@ public sealed class SettingsDialog : ContentDialog
         _loudSliders.Add((slider, label, get, format));
         slider.ValueChanged += (_, e) =>
         {
+            if (!_loading) set(e.NewValue);   // first: the listening label shows a level worked out by the model
             label.Text = format(e.NewValue);
-            if (_loading) return;
-            set(e.NewValue);
-            _curve?.Update();
+            if (!_loading) _curve?.Update();
         };
     }
 
@@ -285,7 +287,14 @@ public sealed class SettingsDialog : ContentDialog
     {
         panel.Children.Add(Section("Loudness"));
         _loud.Children.Add(_loudOn);
-        AddLoudSlider("Listening level", 10, 120, 1, () => _m.LoudListenDb, v => _m.LoudListenDb = v, v => $"{v:0} dB SPL");
+        _loud.Children.Add(_loudFollow);
+        ToolTipService.SetToolTip(_loudFollow, "Links loudness to the Windows volume slider of the output: set the level you hear at 100% below, and turning Windows " +
+            "down then adds more correction. Dolby Digital, DTS and multichannel PCM made by the player, which Windows can't turn down, are turned down to match.");
+        AddLoudSlider("Listening level", 10, 120, 1, () => _m.LoudListenDb, v => _m.LoudListenDb = v, ListenText);
+        (_listen, _listenLabel) = (_loudSliders[^1].Slider, _loudSliders[^1].Label);
+        _loudFollow.Click += (_, _) => { if (!_loading) { _m.LoudFollowVolume = _loudFollow.IsChecked == true; ShowFollow(); } };
+        _m.VolumeChanged += ShowFollow;
+        Closed += (_, _) => _m.VolumeChanged -= ShowFollow;
         AddLoudSlider("Reference level", 10, 120, 1, () => _m.LoudRefDb, v => _m.LoudRefDb = v, v => $"{v:0} dB SPL");
         AddLoudSlider("Strength", 0, 100, 5, () => _m.LoudStrengthPct, v => _m.LoudStrengthPct = v, v => $"{v:0} %");
         AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");
@@ -311,6 +320,10 @@ public sealed class SettingsDialog : ContentDialog
             "the ear is missing. Listening = reference does nothing. Works on everything the player decodes: stereo, " +
             "upmixed stereo and native 5.1/7.1, whatever the output. Tracks passed through untouched as Dolby Digital or " +
             "DTS can't be changed; turn pass-through off above to apply it to them too. Changes apply while playing."));
+        _loud.Children.Add(Note(
+            "Follow Windows volume: set Level at full volume to how loud it is with the Windows slider at 100% and your amplifier " +
+            "at its usual setting (its own volume can't be seen). The slider then also works for Dolby Digital, DTS and " +
+            "multichannel PCM, up to half a second late, even with loudness off. Passed-through tracks ignore it and play at full level."));
         panel.Children.Add(_loud);
 
         // Vinyl feel (1.6.0): the same stage as the ISO 226 Loudness program, before the loudness filter
@@ -336,11 +349,23 @@ public sealed class SettingsDialog : ContentDialog
         panel.Children.Add(vin);
     }
 
+    private string ListenText(double v) => _m.LoudFollowVolume ? $"{v:0} (now {_m.LoudListenNowDb})" : $"{v:0} dB SPL";
+
+    /// The listening slider's title and value, and the graph, for the followed volume.
+    private void ShowFollow()
+    {
+        if (_listen == null || _listenLabel == null) return;
+        _listen.Header = _m.LoudFollowVolume ? "Level at full volume" : "Listening level";
+        _listenLabel.Text = ListenText(_listen.Value);
+        _curve?.Update();
+    }
+
     private void LoadLoudness()
     {
         bool wasLoading = _loading;
         _loading = true;
         _loudOn.IsChecked = _m.LoudEnabled;
+        _loudFollow.IsChecked = _m.LoudFollowVolume;
         _loudExtrap.IsChecked = _m.LoudExtrapolate;
         _loudKeep.IsChecked = _m.LoudKeepLevel;
         _loudTreble.SelectedIndex = _m.LoudTrebleMode;
@@ -351,7 +376,7 @@ public sealed class SettingsDialog : ContentDialog
             label.Text = format(slider.Value);
         }
         _loading = wasLoading;
-        _curve?.Update();
+        ShowFollow();   // (redraws the graph)
     }
 
     private void AddSlider(string title, double min, double max, double step, Func<double> get, Action<double> set,

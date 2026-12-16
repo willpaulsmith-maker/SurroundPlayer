@@ -72,6 +72,60 @@ public sealed partial class PlayerModel
     // pre-gain (headroom, 1.6.1): decoded audio turned down before everything; independent of the loudness switch
     public double PreGainDb { get => _settings.preGainDb; set { var v = Math.Clamp((int)Math.Round(value), -12, 0); SetLoud(() => _settings.preGainDb = v, _settings.preGainDb != v); } }
 
+    // Follow Windows volume (1.7.0): LoudListenDb is the level at full volume and the output's Windows volume moves it.
+    // Where Windows' volume doesn't reach (AC3/DTS, exclusive PCM) the engine turns the sound down to match.
+    public bool LoudFollowVolume
+    {
+        get => _settings.loudFollowVolume;
+        set
+        {
+            if (value == _settings.loudFollowVolume) return;
+            _settings.loudFollowVolume = value;
+            if (value && Native.DeviceVolume(VolumeUid) is { } v) _volume = v;
+            SetLoud(() => { }, true);
+        }
+    }
+    /// The level at the ears now: at full volume, less what the Windows volume takes off.
+    public int LoudListenNowDb => Math.Max(0, (int)Math.Round(_settings.loudListenDb + _volume.Db));
+    /// Raised on the UI thread when the followed volume changes.
+    public event Action? VolumeChanged;
+
+    private Native.WinVolume _volume;   // the last one read
+    private string VolumeUid => _isOpen ? _openDeviceUid ?? "" : EffectiveDeviceUID;
+    private System.Threading.Timer? _volumeTimer;
+    private int _volumeBusy;
+    private volatile bool _volumeStop;
+
+    /// Read off the UI thread five times a second while the option is on.
+    private void StartVolumeWatch()
+    {
+        _volumeTimer = new System.Threading.Timer(_ =>
+        {
+            if (_volumeStop || !_settings.loudFollowVolume || System.Threading.Interlocked.Exchange(ref _volumeBusy, 1) == 1) return;
+            try
+            {
+                if (Native.DeviceVolume(VolumeUid) is { } v && v != _volume) _ui.TryEnqueue(() => TakeVolume(v));
+            }
+            finally { System.Threading.Volatile.Write(ref _volumeBusy, 0); }
+        }, null, 300, 200);
+    }
+
+    private void StopVolumeWatch() { _volumeStop = true; _volumeTimer?.Dispose(); }
+
+    /// Before a file opens on `uid`: its volume must be known by the first sample, or it would start at full level.
+    private void ReadVolumeNow(string uid)
+    {
+        if (_settings.loudFollowVolume && Native.DeviceVolume(uid) is { } v) TakeVolume(v);
+    }
+
+    private void TakeVolume(Native.WinVolume v)
+    {
+        if (_volumeStop || v == _volume) return;
+        _volume = v;
+        PushLoudness();
+        VolumeChanged?.Invoke();
+    }
+
     private void SetLoud(Action assign, bool changed)
     {
         if (!changed) return;
@@ -95,6 +149,8 @@ public sealed partial class PlayerModel
         extrapolate = _settings.loudExtrapolate ? 1 : 0,
         keep_level = _settings.loudKeepLevel ? 1 : 0,
         treble_mode = _settings.loudTrebleMode,
+        follow_volume = _settings.loudFollowVolume ? 1 : 0,
+        volume_db = _volume.Db,
         vinyl = _settings.vinylEnabled ? 1 : 0,
         vinyl_amount_pct = _settings.vinylAmountPct,
         vinyl_mono_hz = _settings.vinylMonoHz,
@@ -108,6 +164,8 @@ public sealed partial class PlayerModel
         var l = LoudnessEngine;
         Native.pc_player_set_loudness(_player, ref l);
         Native.pc_player_set_pregain(_player, Math.Clamp(_settings.preGainDb, -12, 0));
+        bool follow = _settings.loudFollowVolume;
+        Native.pc_player_set_volume(_player, !follow ? 0 : _volume.Muted ? -96 : _volume.Db, follow && _volume.Hardware ? 1 : 0);
     }
 
     /// Moving a setting turns a preset into Custom (the Mac does the same).

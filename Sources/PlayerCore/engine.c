@@ -283,6 +283,9 @@ struct PCPlayer {
     int loud_gen_seen;
     _Atomic int pre_mdb;    // pre-gain in milli-dB (-12000..0), pc_player_set_pregain
     float pre_now;          // audio thread: the linear pre-gain reached
+    _Atomic int vol_mdb;    // the followed volume in milli-dB (<= -96000 = silent), pc_player_set_volume
+    _Atomic int vol_pcm_hw; // the device applies its volume to exclusive PCM by itself
+    float vol_now;          // audio thread: the linear volume reached (NAN: start at the target)
 
     // gapless (pc_player_set_next). The timeline runs on across files: a file's pts are its own
     // (pts - start) plus the offset of the point where it joined.
@@ -362,6 +365,7 @@ PCPlayer *pc_player_create(void) {
                                 .extrapolate = 1, .keep_level = 1 };
     p->loud_gen_seen = -1;
     p->pre_now = 1.0f;
+    p->vol_now = NAN;
     p->tap = av_calloc(TAP_FRAMES * 2, sizeof(float));
     p->astream = p->vstream = -1;
     p->cur_sub = p->sub_last_track = -1;
@@ -725,10 +729,10 @@ static void loud_apply(PCPlayer *p, uint8_t **d, int n) {
     if (f >= 0) pc_loud_process(p->loud, (void **)d, n, p->out_layout.nb_channels, f, mask);
 }
 
-// The pre-gain on freshly converted samples (before the upmix, loudness, Vinyl and the encoder), ramped linearly
-// from where it was. Float planar or interleaved, or s32 (exclusive PCM). 0 dB: untouched (bit-exact).
-static void pregain_apply(PCPlayer *p, uint8_t **d, int n, enum AVSampleFormat fmt, int ch) {
-    float want = powf(10.0f, atomic_load(&p->pre_mdb) / 20000.0f), g0 = p->pre_now;
+// Multiplies `n` frames in place, ramped linearly from *now to `want` (both 0..1). Float planar or interleaved, or
+// s32 (exclusive PCM, DTS). 1: untouched (bit-exact).
+static void gain_ramp(float want, float *now, uint8_t **d, int n, enum AVSampleFormat fmt, int ch) {
+    float g0 = *now;
     if ((want == 1.0f && g0 == 1.0f) || n <= 0) return;
     float dg = (want - g0) / n;
     if (fmt == AV_SAMPLE_FMT_FLTP) {
@@ -751,12 +755,31 @@ static void pregain_apply(PCPlayer *p, uint8_t **d, int n, enum AVSampleFormat f
     } else {
         return;   // (no other output format is used)
     }
-    p->pre_now = want;
+    *now = want;
+}
+
+// The pre-gain on freshly converted samples (before the upmix, loudness, Vinyl and the encoder), ramped linearly
+// from where it was. 0 dB: untouched (bit-exact).
+static void pregain_apply(PCPlayer *p, uint8_t **d, int n, enum AVSampleFormat fmt, int ch) {
+    gain_ramp(powf(10.0f, atomic_load(&p->pre_mdb) / 20000.0f), &p->pre_now, d, n, fmt, ch);
+}
+
+// The followed volume on finished audio (after loudness and Vinyl, before the encoder), only where the operating
+// system's volume doesn't reach: AC3/DTS, and exclusive PCM unless the device has a hardware volume. Shared PCM is
+// turned down by the system's mixer.
+static void volume_apply(PCPlayer *p, uint8_t **d, int n) {
+    int mdb = atomic_load(&p->vol_mdb);
+    float want = mdb <= -96000 ? 0.0f : powf(10.0f, mdb / 20000.0f);
+    if (p->out_type == PC_STREAM_PCM || (p->out_type == PC_STREAM_PCM_EXCLUSIVE && atomic_load(&p->vol_pcm_hw)))
+        want = 1.0f;
+    if (isnan(p->vol_now)) p->vol_now = want;   // a fresh open: no ramp down from full volume
+    gain_ramp(want, &p->vol_now, d, n, p->out_fmt, p->out_layout.nb_channels);
 }
 
 // Feed converted samples to the output path. Returns -1 if interrupted by a seek/close.
 static int deliver(PCPlayer *p, uint8_t **data, int n, int serial) {
     loud_apply(p, data, n);
+    volume_apply(p, data, n);
     if (p->mode == PC_MODE_PCM) {
         int bpf = p->out_layout.nb_channels * 4;
         int off = 0;
@@ -1733,6 +1756,7 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
     if (!p->um_frame && mode != PC_MODE_PASSTHROUGH) p->um_frame = av_frame_alloc();   // upmix output
     pc_loud_free(&p->loud);
     if (mode != PC_MODE_PASSTHROUGH) {   // loudness: decoded audio only (a bitstream passes untouched)
+        p->vol_now = NAN;                // start at the followed volume
         p->loud = pc_loud_create(p->out_rate);
         p->loud_gen_seen = -1;           // pick up the settings at the first chunk
     }
@@ -2046,6 +2070,14 @@ void pc_player_set_pregain(PCPlayer *p, float db) {
     if (db < -12) db = -12;
     if (db > 0) db = 0;
     atomic_store(&p->pre_mdb, (int)lrintf(db * 1000.0f));
+}
+
+void pc_player_set_volume(PCPlayer *p, float db, int pcm_hw) {
+    if (!p) return;
+    if (!(db == db) || db > 0) db = 0;
+    if (db < -96) db = -96;
+    atomic_store(&p->vol_pcm_hw, pcm_hw != 0);
+    atomic_store(&p->vol_mdb, (int)lrintf(db * 1000.0f));
 }
 
 int pc_player_upmix_active(PCPlayer *p) { return p->is_open && p->upmixing; }

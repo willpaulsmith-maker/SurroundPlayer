@@ -120,12 +120,20 @@ internal static unsafe class Native
         public int enabled, listen_db, ref_db, strength_pct, limit_db, extrapolate, keep_level;
         // appended 2026-12-14 (1.6.0, from the ISO 226 Loudness APO)
         public int treble_mode;          // above 12.5 kHz: 0 fade, 1 hold, 2 continue the slope
-        public int follow_volume;        // the Player has no volume control: always 0
-        public float volume_db;
+        public int follow_volume;        // 1: listen_db is the level at full volume, volume_db is added to it
+        public float volume_db;          // the Windows volume of the output (0 = full)
         public int vinyl, vinyl_amount_pct, vinyl_mono_hz, vinyl_warmth_pct, vinyl_noise_pct, vinyl_wow_pct;
     }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_loudness(IntPtr p, ref PCLoudness l);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_pregain(IntPtr p, float db);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_volume(IntPtr p, float db, int pcmHw);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    private static extern int pc_win_device_volume([MarshalAs(UnmanagedType.LPUTF8Str)] string uid, out float db, out int muted, out int hardware);
+    /// An output's Windows volume ("" = the default output), or null if it can't be read.
+    public static WinVolume? DeviceVolume(string uid) =>
+        pc_win_device_volume(uid, out var db, out var muted, out var hw) == 0 ? new WinVolume(db, muted != 0, hw != 0) : null;
+    /// Db: 0 = full. Muted: muted, or the slider at 0. Hardware: the device applies it itself, to exclusive PCM too.
+    public readonly record struct WinVolume(float Db, bool Muted, bool Hardware);
     /// The loudness filter's response for these settings (pc_loudness.h), for the curve in Settings.
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     public static extern int pc_loudness_curve(ref PCLoudness l, int rate, int n, [Out] double[] freqHz, [Out] double[] gainDb);

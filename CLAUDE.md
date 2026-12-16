@@ -49,7 +49,15 @@ docs; this file is the context for continuing development.
   `pc_loud_process(..., ch_mask)`: LFE (0x8) untouched by vinyl. `pc_vinyl_curve` for the graph's dashed line.
   pc_loudness.c is identical in both repos. Tests: regress "From the ISO 226 Loudness APO" block; dump-tool keys
   treble, follow, vol, vinyl, vamount, vmono, vwarmth, vnoise, vwow. About: "Open the user manual" (releases-branch PDF).
-  The Player has no volume control, so follow_volume stays 0 there.
+  The Mac Player has no volume control, so follow_volume stays 0 there; Windows: next item.
+
+- **Follow Windows volume (2026-12-16, 1.7.0, Windows only):** `pc_win_device_volume` (`endpoint_volume.c`, kept out of the
+  shared audio_wasapi.c) read by `PlayerModel.Upmix.cs` off the UI thread every 200 ms and just before each open; sets
+  `follow_volume`/`volume_db`, and `pc_player_set_volume(p, db, pcm_hw)`: `volume_apply` in `deliver()` after loudness, only for
+  transcoded AC3/DTS and exclusive PCM (unless the endpoint has a hardware volume). Shared PCM is Windows' job; passthrough has no
+  stage. A new open starts at the volume (`vol_now` NAN), -96 = silent. Heard after the 0.4 s ring. `pcdump --volume DB
+  [--volume-hw]`; regress "Follow volume". **Not heard on a real device yet.** "gapless pcm" joins only ~75% of the time here
+  (FFmpeg 7, old code too).
 
 - **Pre-gain (2026-12-15, 1.6.1):** `pc_player_set_pregain(p, db)` (-12..0, live): `pregain_apply` in engine.c on the
   freshly swr-converted samples (`audio_frame` and the drain), so before the upmix graph (its own alimiter), loudness,

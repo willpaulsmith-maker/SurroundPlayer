@@ -230,6 +230,16 @@ PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
 // Pre-gain (headroom), -12..0 dB: decoded audio turned down before everything (the upmix, loudness, Vinyl, the
 // encoder), so their boosts have room and the limiters rarely act. Live, ramped; 0 = bit-exact; passthrough untouched.
 PC_API void pc_player_set_pregain(PCPlayer *p, float db);
+// The system volume the app follows (dB, 0 = full, <= -96 = silent). Applied last, and only where the system's own
+// volume doesn't act: AC3/DTS made by the player and exclusive PCM (not if pcm_hw: the device's own hardware volume
+// does it). Shared PCM and passthrough are never touched. Live, ramped; 0 (the default) = bit-exact. A change is
+// heard once the audio already queued has played (under half a second).
+PC_API void pc_player_set_volume(PCPlayer *p, float db, int pcm_hw);
+#ifdef _WIN32
+// A device's Windows volume (uid NULL or "" = the default output): dB (0 = full), muted (or the slider at 0), and
+// whether it's a hardware volume, which also acts on exclusive PCM. 0 on success. (endpoint_volume.c)
+PC_API int pc_win_device_volume(const char *uid, float *db, int *muted, int *hardware);
+#endif
 // The loudness filter's response in dB (preamp included) at `n` log-spaced frequencies from 20 Hz to
 // 20 kHz, as it would run at `rate` (0 = 48 kHz) with these settings: for the curve in Settings.
 // Off, or listen = ref: all 0. Returns n (0 on bad arguments). (pc_loudness.c)

@@ -496,5 +496,27 @@ for c in ac3 dts; do   # the encoders' formats: AC3 float planar, DTS s32
 done
 run "$W/ac3.mkv" "$W/pgp.spdif" --no-upmix --pregain -6 && check_passthrough "pre-gain: ac3 passthrough untouched" "$W/pgp.spdif" "$W/ac3.mkv" ac3
 
+echo "Follow volume: the player turns down what the system's volume can't reach"
+run "$W/vt.flac" "$W/vo0.raw" $STARGS --volume -20 && cmp -s "$W/vt0.raw" "$W/vo0.raw" \
+  && pass "volume -20 dB, shared PCM: untouched (the system does it)" || fail "volume -20 dB changed shared PCM"
+run "$SIX" "$W/vom0.raw" --mc-pcm --no-upmix --volume 0 && cmp -s "$W/pgm0.raw" "$W/vom0.raw" \
+  && pass "volume 0 dB, exclusive PCM: bit-identical" || fail "volume 0 dB changed exclusive PCM"
+run "$SIX" "$W/vomh.raw" --mc-pcm --no-upmix --volume -20 --volume-hw && cmp -s "$W/pgm0.raw" "$W/vomh.raw" \
+  && pass "volume -20 dB, exclusive PCM with a hardware volume: untouched" || fail "hardware volume applied twice"
+run "$SIX" "$W/vom.raw" --mc-pcm --no-upmix --volume -20 \
+  && within "volume -20 dB, exclusive 5.1 PCM: FL 300 Hz, SR 1300 Hz" "$("$PY" -I "$W/lev.py" "$W/pgm0.raw" 6 0 300) $("$PY" -I "$W/lev.py" "$W/pgm0.raw" 6 5 1300)" \
+       "$("$PY" -I "$W/lev.py" "$W/vom.raw" 6 0 300) $("$PY" -I "$W/lev.py" "$W/vom.raw" 6 5 1300)" -20.05,-19.95 -20.05,-19.95
+# starts at the followed volume (no burst at full level), and -96 is silence
+run "$SIX" "$W/vos.raw" --mc-pcm --no-upmix --volume -96 && "$PY" -I -c "import sys,array; d=array.array('I',open(sys.argv[1],'rb').read()); sys.exit(not d or any(x & 0x7fffffff for x in d))" "$W/vos.raw" \
+  && pass "volume -96 dB (muted): silent from the first sample" || fail "muted: not silent"
+for c in ac3 dts; do
+    a=""; [ $c = dts ] && a="--dts"
+    run "$W/src.flac" "$W/vo$c.spdif" $a --no-passthrough --volume -20 && {
+        ff -f spdif -i "$W/vo$c.spdif" -ac 6 -f f32le "$W/vo$c.raw"
+        within "volume -20 dB, $c transcode: FL 300 Hz" "$("$PY" -I "$W/lev.py" "$W/pg$c.raw" 6 0 300)" "$("$PY" -I "$W/lev.py" "$W/vo$c.raw" 6 0 300)" -20.3,-19.7
+    }
+done
+run "$W/ac3.mkv" "$W/vop.spdif" --no-upmix --volume -20 && check_passthrough "volume: ac3 passthrough untouched" "$W/vop.spdif" "$W/ac3.mkv" ac3
+
 [ $FAIL = 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
 exit $FAIL

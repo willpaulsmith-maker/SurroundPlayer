@@ -146,6 +146,7 @@ public sealed partial class PlayerModel : Observable
         _timer.Interval = TimeSpan.FromMilliseconds(200);
         _timer.Tick += (_, _) => Tick();
         _timer.Start();
+        StartVolumeWatch();
         _saveTimer = ui.CreateTimer();
         _saveTimer.Interval = TimeSpan.FromSeconds(2);
         _saveTimer.IsRepeating = false;
@@ -609,6 +610,7 @@ public sealed partial class PlayerModel : Observable
         };
         PrepareSubtitlesForOpen(track);
         string uid = EffectiveDeviceUID;
+        ReadVolumeNow(uid);
         IntPtr uidPtr = uid.Length > 0 ? Marshal.StringToCoTaskMemUTF8(uid) : IntPtr.Zero;
         cfg.device_uid = uidPtr;
         var err = new byte[512];
@@ -731,6 +733,7 @@ public sealed partial class PlayerModel : Observable
     public void Shutdown()
     {
         _timer.Stop();
+        StopVolumeWatch();
         _saveTimer.Stop();
         SaveSession();
         Native.pc_set_device_change_callback(null, IntPtr.Zero);

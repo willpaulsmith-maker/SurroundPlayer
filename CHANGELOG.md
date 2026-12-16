@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.0] — 2026-12-16
+
+### Added
+- **Windows: Follow Windows volume** (Settings ▸ Loudness, off by default): the loudness correction follows
+  the output's Windows volume slider. The listening slider becomes **Level at full volume**, where the
+  curve starts at 100%. Dolby Digital, DTS and multichannel PCM, which Windows can't turn down, are turned
+  down (and muted) by the player to match, also with loudness off. Passthrough stays untouched.
+
+The Mac app has no changes in this version.
+
 ## [1.6.1] — 2026-12-15
 
 ### Added
