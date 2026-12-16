@@ -72,13 +72,19 @@ internal static class SettingsSnapshot
             if (stack.Children.Count == 0) continue;
             var card = new Border { Background = bg, Padding = new Thickness(24), Child = stack,
                                     HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            if (file == "settings-loudness")   // the controls and the graph, without the long explanations under them
+                foreach (var sp in stack.Children.OfType<StackPanel>().ToList())
+                    foreach (var note in sp.Children.OfType<TextBlock>().ToList()) sp.Children.Remove(note);
             host.Children.Clear();
-            host.Children.Add(card);
+            var free = new Canvas();   // gives the card its full height: a Grid cuts it off at the window's
+            free.Children.Add(card);
+            host.Children.Add(free);
             await Task.Delay(400);   // layout, templates and the graph's first draw
             var rtb = new RenderTargetBitmap();
             await rtb.RenderAsync(card, (int)(card.ActualWidth * 2), (int)(card.ActualHeight * 2));
             var px = (await rtb.GetPixelsAsync()).ToArray();
             await SnapshotPng.WriteAsync(Path.Combine(dir, file + ".png"), px, rtb.PixelWidth, rtb.PixelHeight);
+            free.Children.Clear();
             stack.Children.Clear();   // the next section reuses nothing, but free the parents
         }
         window.Close();
