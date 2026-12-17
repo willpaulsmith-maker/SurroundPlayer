@@ -68,7 +68,10 @@ docs; this file is the context for continuing development.
   (`PlayerModel.Play`), and toggling it reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress
   "Vocal enhancement". Not heard by ear yet.
 - **Upmix on/off with a multichannel track (1.9.1)** doesn't reopen it any more (`pc_player_source_channels` > 2): nothing changes there.
-  The user reported a 1.9.0 crash around this.
+  The user reported a 1.9.0 crash around this. **Never reproduced**: ~2,600 scripted setting changes (upmix, vocals, passthrough,
+  codec, MC PCM, seek, pause) over 24 runs in CI with VB-CABLE, software video. Hardened instead (1.9.1): `VideoRenderer.Present` catches
+  (an exception leaving that native callback ended the process), `DropViews` on a same-track reopen (cached SRVs kept up to 96 slices
+  of old decoder pools alive), `CrashLog.cs` (`crash.log` in DataDir; UI-thread exceptions are shown and survived).
 
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);

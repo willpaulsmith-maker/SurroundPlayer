@@ -63,6 +63,7 @@ public partial class App : Application
             Environment.Exit(0);
             return;
         }
+        CrashLog.Attach(this, msg => { if (_window != null) _window.Model.ErrorMessage = msg; });
         _window = new MainWindow(files);
         _window.Activate();
         var window = _window;

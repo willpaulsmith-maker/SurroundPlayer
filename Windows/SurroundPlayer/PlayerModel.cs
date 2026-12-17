@@ -611,7 +611,7 @@ public sealed partial class PlayerModel : Observable
     public unsafe void Play(Track track, double start = 0, bool paused = false, int audioTrack = -1)
     {
         Interlocked.Increment(ref _generation);
-        if (Current != track) Renderer?.Clear();
+        if (Current != track) Renderer?.Clear(); else Renderer?.DropViews();
         ErrorMessage = null;
         _resumeTrack = null;
         ScheduleSave();
