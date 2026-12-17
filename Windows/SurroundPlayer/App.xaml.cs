@@ -66,6 +66,7 @@ public partial class App : Application
         CrashLog.Attach(this, msg => { if (_window != null) _window.Model.ErrorMessage = msg; });
         _window = new MainWindow(files);
         _window.Activate();
+        _window.Model.StartMonkey();
         var window = _window;
         var ui = window.DispatcherQueue;
         SingleInstance.Listen(more => ui.TryEnqueue(() => window.OpenFromOtherStart(more)));
