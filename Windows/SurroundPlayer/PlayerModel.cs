@@ -67,6 +67,24 @@ public sealed class Track : Observable
         End is double end && next.Cue != null && next.Path.Equals(Path, StringComparison.OrdinalIgnoreCase)
         && Math.Abs(next.Start - end) < 0.001;
 
+    private IReadOnlyList<Chapter> _chapters = Array.Empty<Chapter>();
+    private bool _chaptersOpen;
+    /// The file's chapters, known once it has been played (fewer than two count as none).
+    public IReadOnlyList<Chapter> Chapters
+    {
+        get => _chapters;
+        set { if (Set(ref _chapters, value)) { Raise(nameof(HasChapters)); Raise(nameof(ChapterRows)); } }
+    }
+    public bool HasChapters => _chapters.Count > 0;
+    /// Listed under the file in the playlist.
+    public bool ChaptersOpen
+    {
+        get => _chaptersOpen;
+        set { if (Set(ref _chaptersOpen, value)) { Raise(nameof(ChapterRows)); Raise(nameof(ChapterChevron)); } }
+    }
+    public IReadOnlyList<Chapter> ChapterRows => _chaptersOpen ? _chapters : Array.Empty<Chapter>();
+    public string ChapterChevron => _chaptersOpen ? "\uE70E" : "\uE70D";   // ChevronUp / ChevronDown
+
     private string _indicator = "";
     /// Segoe Fluent glyph shown in the playlist row (speaker when current).
     public string Indicator { get => _indicator; set => Set(ref _indicator, value); }
@@ -225,8 +243,13 @@ public sealed partial class PlayerModel : Observable
         private set
         {
             if (_current == value) return;
-            if (_current != null) _current.Indicator = "";
+            if (_current != null)
+            {
+                _current.Indicator = "";
+                _current.ChaptersOpen = false;   // only the playing item's chapters are listed by themselves
+            }
             _current = value;
+            _chaptersFor = null;
             Raise();
             Raise(nameof(ShowsVisualizer));
             UpdateIndicator();
@@ -691,6 +714,7 @@ public sealed partial class PlayerModel : Observable
         if (Native.pc_player_next_pending(_player) != 0) Play(Current, seconds, !IsPlaying, CurrentAudioTrack);
         else Native.pc_player_seek(_player, Current.Start + seconds);
         Position = seconds;
+        UpdateChapter();
     }
 
     public void Skip(double delta) => Seek(Math.Max(0, Position + delta));
@@ -813,6 +837,7 @@ public sealed partial class PlayerModel : Observable
         }
         if (IsScrubbing) return;
         Position = Math.Max(0, abs - Current.Start);
+        UpdateChapter();
     }
 
     private double _fileDuration;   // engine duration of the open file
@@ -843,6 +868,7 @@ public sealed partial class PlayerModel : Observable
         SubtitleTracks = Array.Empty<string>();
         CurrentSubtitleTrack = -1;
         UpmixActive = false;
+        ClearChapters();
         Duration = 0;
     }
 
@@ -917,6 +943,7 @@ public sealed partial class PlayerModel : Observable
         CurrentAudioTrack = Native.pc_player_current_audio_track(_player);
         UpmixActive = Native.pc_player_upmix_active(_player) != 0;
         LoadSubtitles(track);
+        LoadChapters(track);
         IntPtr art = Native.pc_player_cover_art(_player, out int size);
         if (art != IntPtr.Zero && size > 0)
         {

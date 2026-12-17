@@ -156,6 +156,8 @@ internal static unsafe class Native
         public int x, y, w, h;
         public int ref_w, ref_h;
     }
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int pc_player_chapter_count(IntPtr p);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int pc_player_chapter(IntPtr p, int index, out double start, byte* title, int len);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int pc_player_subtitle_track_count(IntPtr p);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_subtitle_track_name(IntPtr p, int index, byte* buf, int len);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_subtitle_track_language(IntPtr p, int index, byte* buf, int len);

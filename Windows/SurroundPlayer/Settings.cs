@@ -21,6 +21,7 @@ public sealed class Settings
     public double avOffsetMs { get; set; } = 0;
     public bool visualizerEnabled { get; set; } = false;
     public double artworkScale { get; set; } = 1.0;        // album art size on the stage: 1..4 x 320 px
+    public bool chaptersInPlaylist { get; set; } = true;   // list the playing file's chapters under it (1.8.0)
     public List<string> recentFiles { get; set; } = new();   // Open Recent, newest first (max 10)
     // stereo upmix (same keys and defaults as the Mac app's Upmix.swift)
     public int upmixMode { get; set; } = 0;              // 0 off, 1 music, 2 movies & TV, 3 wide, 4 custom

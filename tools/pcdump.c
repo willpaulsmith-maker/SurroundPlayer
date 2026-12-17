@@ -115,6 +115,15 @@ static void parse_loudness(const char *spec, PCLoudness *l) {
     }
 }
 
+static void print_chapters(PCPlayer *p) {
+    int n = pc_player_chapter_count(p);
+    for (int i = 0; i < n; i++) {
+        double t = 0;
+        char title[256];
+        if (pc_player_chapter(p, i, &t, title, sizeof(title)) == 0) printf("chapter %d %.3f [%s]\n", i + 1, t, title);
+    }
+}
+
 int main(int argc, char **argv) {
     if (argc >= 2 && !strcmp(argv[1], "devices")) return list_devices();
     if (argc >= 2 && !strcmp(argv[1], "watch"))
@@ -219,6 +228,7 @@ int main(int argc, char **argv) {
         printf("cover art: %d bytes (%s)\n", art_size,
                art_size > 3 && art[0] == 0xFF && art[1] == 0xD8 ? "JPEG" :
                art_size > 3 && art[0] == 0x89 && art[1] == 'P' ? "PNG" : "other");
+    print_chapters(p);
     int ntracks = pc_player_audio_track_count(p);
     for (int i = 0; ntracks > 1 && i < ntracks; i++) {
         char name[256];
@@ -260,6 +270,7 @@ int main(int argc, char **argv) {
             PCInfo ni;
             pc_player_get_info(p, &ni);
             printf("next started: %s (position %.2f s)\n", ni.source_audio, pc_player_position(p));
+            print_chapters(p);
         }
         if (sub_track >= 0 && is_open) {   // print what a subtitle overlay would show, when it changes
             PCSubtitleState ss;

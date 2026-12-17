@@ -142,6 +142,11 @@ PC_API int pc_player_audio_track_count(PCPlayer *p);
 PC_API void pc_player_audio_track_name(PCPlayer *p, int index, char *buf, int len);
 PC_API int pc_player_current_audio_track(PCPlayer *p);
 
+// Chapters of the file being heard (MP4/M4B, MKV...), in time order. `start` is in seconds on the same timeline as
+// pc_player_position; the title (UTF-8, under 256 bytes) is "" for an unnamed chapter. 0 on success.
+PC_API int pc_player_chapter_count(PCPlayer *p);
+PC_API int pc_player_chapter(PCPlayer *p, int index, double *start, char *title, int len);
+
 // Subtitles. Tracks are the file's subtitle streams (text: SubRip, ASS/SSA, WebVTT, mov_text...;
 // bitmap: PGS, DVD, DVB), then any files added with pc_player_add_subtitle_file. None is shown
 // until one is selected. The selected track is decoded as the file plays, and

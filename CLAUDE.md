@@ -59,6 +59,14 @@ docs; this file is the context for continuing development.
   [--volume-hw]`; regress "Follow volume". **Not heard on a real device yet.** "gapless pcm" joins only ~75% of the time here
   (FFmpeg 7, old code too).
 
+- **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
+  repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);
+  `pc_player_chapter_count` / `pc_player_chapter`, read under `lock`. `pcdump` prints `chapter N start [title]`; regress "Chapters".
+  App: `PlayerModel.Chapters.cs` (`Chapter`, fewer than two = none, cue tracks = none), `Track.Chapters/ChaptersOpen` drive the rows
+  inside the playlist item's template (the `Playlist` collection itself is unchanged), setting `chaptersInPlaylist`. Page Up / Down
+  only act when the file has chapters, else they scroll the list. `--settings-snapshot` also renders the main window with a made-up
+  film (`ShowSampleChapters`) to chapters.png. The Mac app doesn't use any of it yet.
+
 - **Pre-gain (2026-12-15, 1.6.1):** `pc_player_set_pregain(p, db)` (-12..0, live): `pregain_apply` in engine.c on the
   freshly swr-converted samples (`audio_frame` and the drain), so before the upmix graph (its own alimiter), loudness,
   Vinyl and the encoder; ramped per call; FLTP / FLT / S32 (`pre_mdb` atomic, `pre_now`). 0 dB bit-exact; passthrough has

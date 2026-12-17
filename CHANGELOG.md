@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.8.0] — 2026-12-17
+
+### Added
+- **Windows: chapters** in MP4, M4A, MKV and other files that have two or more. A chapter menu in the controls
+  bar lists their names and times, the seek bar has a mark at each one (point at the bar to see the time and
+  chapter there), and Page Up / Page Down go to the previous / next chapter.
+- **Windows: chapters in the playlist.** The playing file lists its chapters underneath, with the current one
+  in bold; click one to jump to it. The arrow on the row hides or shows them, and the choice is remembered.
+  A file's chapters are known once it has been played. `.cue` tracks keep to their sheet.
+
+The Mac app has no changes in this version.
+
 ## [1.7.0] — 2026-12-16
 
 ### Added

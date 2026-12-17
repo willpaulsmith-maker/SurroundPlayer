@@ -518,5 +518,44 @@ for c in ac3 dts; do
 done
 run "$W/ac3.mkv" "$W/vop.spdif" --no-upmix --volume -20 && check_passthrough "volume: ac3 passthrough untouched" "$W/vop.spdif" "$W/ac3.mkv" ac3
 
+echo "Chapters (MP4, M4A audiobook style, MKV, and swapped at a gapless join)"
+cat > "$W/chap.txt" <<'EOF'
+;FFMETADATA1
+title=Chapters
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=1500
+title=Opening
+[CHAPTER]
+TIMEBASE=1/1000
+START=1500
+END=3250
+title=Café – Naïve 東京
+[CHAPTER]
+TIMEBASE=1/1000
+START=3250
+END=4000
+EOF
+# starts to 0.1 s: MKV's are on a timeline that begins with the AAC priming (21 ms earlier)
+chapters() { grep "^chapter" "$W/log.txt" | sed -E 's/^(chapter [0-9]+ [0-9]+\.[0-9])[0-9]+/\1/' | tr '\n' '|'; }
+for e in mp4 m4a mkv; do
+    v=""; [ $e = m4a ] || v="-f lavfi -i color=black:s=64x64:r=25 -c:v mpeg4"
+    [ $e = m4a ] && ff -f lavfi -i anullsrc=r=48000:cl=stereo -i "$W/chap.txt" -map 0:a -map_metadata 1 -map_chapters 1 -c:a aac -t 4 "$W/ch.$e" \
+                 || ff -f lavfi -i anullsrc=r=48000:cl=stereo -i "$W/chap.txt" $v -map 0:a -map 2:v -map_metadata 1 -map_chapters 1 -c:a aac -t 4 "$W/ch.$e"
+    run "$W/ch.$e" "$W/ch.raw" && {
+        want="chapter 1 0.0 [Opening]|chapter 2 1.5 [Café – Naïve 東京]|chapter 3 3.2 []|"
+        [ "$(chapters)" = "$want" ] && pass "chapters $e: three, names in UTF-8, the last unnamed" || fail "chapters $e: $(chapters)"
+        grep -q "^subtitle track" "$W/log.txt" && fail "chapters $e: the chapter track is listed as subtitles" || true
+    }
+done
+run "$W/gl_a.flac" "$W/ch.raw" && { [ -z "$(chapters)" ] && pass "chapters: none in a plain file" || fail "chapters: $(chapters) in a plain file"; }
+ff -i "$W/gl_b.flac" -c copy -metadata CHAPTER001=00:00:01.000 "$W/gl_bch.flac"
+run "$W/gl_a.flac" "$W/ch.raw" --then "$W/gl_bch.flac" && {
+    if ! grep -q "^next started" "$W/log.txt"; then echo "  (gapless join didn't happen here: chapter swap not checked)"
+    elif [ "$(sed -n '/^next started/,$p' "$W/log.txt" | grep "^chapter")" = "chapter 1 1.000 []" ] && [ "$(grep -c "^chapter" "$W/log.txt")" = 1 ]
+    then pass "chapters: the next file's appear at the gapless join"; else fail "chapters at the join: $(cat "$W/log.txt")"; fi
+}
+
 [ $FAIL = 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
 exit $FAIL

@@ -87,6 +87,19 @@ internal static class SettingsSnapshot
             free.Children.Clear();
             stack.Children.Clear();   // the next section reuses nothing, but free the parents
         }
-        window.Close();
+        // the main window with a (made-up) film that has chapters
+        var main = new MainWindow(Array.Empty<string>());
+        main.AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 760));
+        main.Activate();
+        await Task.Delay(1500);
+        main.Model.ErrorMessage = null;   // no sound or graphics device on a build machine
+        main.Model.ShowSampleChapters();
+        await Task.Delay(500);
+        main.ShowChapterTip(main.SnapshotSliderWidth * 0.62);
+        await Task.Delay(500);
+        var shot = new RenderTargetBitmap();
+        await shot.RenderAsync(main.SnapshotRoot);
+        await SnapshotPng.WriteAsync(Path.Combine(dir, "chapters.png"), (await shot.GetPixelsAsync()).ToArray(), shot.PixelWidth, shot.PixelHeight);
+        window.Close();   // last: closing the only window would end the app
     }
 }

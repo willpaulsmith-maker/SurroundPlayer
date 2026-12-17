@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.7.0</div>
+    <div class="kicker">User Manual · Version 1.8.0</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -363,6 +363,17 @@
   <p>When a file has more than one audio track (for example several languages, or a commentary), a track menu appears in
     the controls bar. Press <kbd>A</kbd> to step through the tracks.</p>
 
+  <h3>Chapters <span class="muted">(1.8, Windows)</span></h3>
+  <p>When an MP4, M4A, MKV or other file has chapters, a chapter menu appears in the controls bar with their names and
+    times, and the seek bar gets a mark at each one. Point at the seek bar to see the time and chapter there. <kbd>Page&nbsp;Down</kbd>
+    goes to the next chapter and <kbd>Page&nbsp;Up</kbd> to the start of this one, or to the one before if you press it in the first 3 seconds.</p>
+  <p>The playlist lists the chapters under the file that is playing, with the current one in bold: click one to jump there. The arrow on
+    the row hides or shows them, and the player remembers which you prefer. A file's chapters appear once you have played it.</p>
+  <figure class="w80">
+    <img src="images/chapters.png" alt="A film with chapters">
+    <figcaption>Figure 4 — A film with chapters: the marks on the seek bar, the chapter menu and the list in the playlist.</figcaption>
+  </figure>
+
   <h3>Subtitles</h3>
   <ul>
     <li>Choose a subtitle track from the <b>CC</b> menu, or press <kbd>S</kbd> to go off → first track → next track… → off.</li>
@@ -388,7 +399,7 @@
     bitstream are marked <b>• DD</b>. <b>System Default</b> follows the device chosen in Windows' (or macOS') sound
     settings. <b>Refresh Devices</b> re-reads the list, for example after switching the TV on.</p>
   <div class="cols" style="grid-template-columns: 1fr 1fr; align-items: center">
-  <figure><img src="images/device-menu.png" alt="Device menu"><figcaption>Figure 4 — The output menu. The TV is an HDMI device that accepts Dolby Digital.</figcaption></figure>
+  <figure><img src="images/device-menu.png" alt="Device menu"><figcaption>Figure 5 — The output menu. The TV is an HDMI device that accepts Dolby Digital.</figcaption></figure>
     <p>The player takes <b>exclusive</b> control of the device while it plays a bitstream, so the sound isn't changed on the way
     out. Other programs can't play through that device at the same time. If the TV is switched off or changes input, the player
     notices and reconnects when the device comes back.</p>
@@ -406,7 +417,7 @@
   <p><b>Click the badge</b> for the full story: the source format, exactly what is sent to which device, and how the video is decoded.</p>
   <figure class="w80">
     <img src="images/output-details.png" alt="Output details popup">
-    <figcaption>Figure 5 — Output details: the file's Dolby Digital 5.1 track passes through bit-for-bit to the TV over HDMI,
+    <figcaption>Figure 6 — Output details: the file's Dolby Digital 5.1 track passes through bit-for-bit to the TV over HDMI,
       and the H.264 video is decoded on the GPU (D3D11VA).</figcaption>
   </figure>
 </section>
@@ -419,9 +430,9 @@
 
   <div class="cols">
     <figure><img src="images/settings-device.png" alt="Settings: device and surround">
-      <figcaption>Figure 6 — Audio device.</figcaption></figure>
+      <figcaption>Figure 7 — Audio device.</figcaption></figure>
     <figure><img src="images/settings-surround.png" alt="Settings: passthrough options">
-      <figcaption>Figure 7 — Surround output, passthrough and stereo options.</figcaption></figure>
+      <figcaption>Figure 8 — Surround output, passthrough and stereo options.</figcaption></figure>
   </div>
 
   <h3>Audio Device</h3>
@@ -456,7 +467,7 @@
     <span class="badge">DOLBY DIGITAL · UPMIX</span>.</p>
   <div class="cols">
     <figure><img src="images/settings-upmix.png" alt="Settings: stereo upmix">
-      <figcaption>Figure 8 — Stereo Upmix settings.</figcaption></figure>
+      <figcaption>Figure 9 — Stereo Upmix settings.</figcaption></figure>
     <div>
       <table>
         <tr><th>Mode</th><th>Sound</th></tr>
@@ -512,14 +523,14 @@
     <b>Wow &amp; flutter</b> a slow pitch wobble (about 2&nbsp;ms of delay while on). Its tone shows on the Loudness graph
     as a dashed orange line. Like loudness, it can't change tracks passed through as Dolby Digital or DTS.</p>
   <figure class="half"><img src="images/settings-loudness.png" alt="Settings: loudness, with the graph of the filter">
-    <figcaption>Figure 9 — Settings ▸ Loudness, switched on, with the graph of what the filter does.</figcaption></figure>
+    <figcaption>Figure 10 — Settings ▸ Loudness, switched on, with the graph of what the filter does.</figcaption></figure>
   <figure><img src="images/loudness-curves.png" alt="Loudness correction curves" style="width:150mm">
-    <figcaption>Figure 10 — The correction the filter is fitted to, for five listening levels with the reference at
+    <figcaption>Figure 11 — The correction the filter is fitted to, for five listening levels with the reference at
       83&nbsp;dB (strength 100%, max boost/cut 15&nbsp;dB, which is why the quietest curves meet at +15&nbsp;dB).</figcaption></figure>
 
   <h3>Visualiser, Album Art and Sync</h3>
   <figure class="half"><img src="images/settings-sync.png" alt="Settings: visualiser, album art and sync">
-    <figcaption>Figure 11 — Visualiser switch, album art size, audio latency, the version number and the link to this manual.</figcaption></figure>
+    <figcaption>Figure 12 — Visualiser switch, album art size, audio latency, the version number and the link to this manual.</figcaption></figure>
   <ul>
     <li><b>Show visualiser for music</b>: the same as <kbd>V</kbd>; see chapter 8.</li>
     <li><b>Album art size</b> (1× to 4×, in quarter steps): how big the album cover is on the stage when there's no video
@@ -537,7 +548,7 @@
     the sound actually leaving the speakers, so it stays in time even while a Dolby Digital bitstream is playing.</p>
   <figure>
     <img src="images/visualiser.png" alt="The visualiser">
-    <figcaption>Figure 12 — The visualiser playing a stereo album that is upmixed to Dolby Digital 5.1.</figcaption>
+    <figcaption>Figure 13 — The visualiser playing a stereo album that is upmixed to Dolby Digital 5.1.</figcaption>
   </figure>
   <ul>
     <li><kbd>V</kbd> (or the visualiser button in the toolbar) turns it on and off. It is off at first; the setting is remembered.</li>
@@ -574,6 +585,7 @@
     <tr><td><kbd>L</kbd></td><td><kbd>L</kbd></td><td>Lock / unlock the current preset</td></tr>
     <tr><td><kbd>U</kbd></td><td><kbd>U</kbd></td><td>Stereo upmix on/off</td></tr>
     <tr><td><kbd>A</kbd></td><td><kbd>A</kbd></td><td>Next audio track</td></tr>
+    <tr><td><kbd>Page Up</kbd> <kbd>Page Down</kbd></td><td>—</td><td>Previous / next chapter</td></tr>
     <tr><td><kbd>S</kbd></td><td><kbd>S</kbd></td><td>Subtitles: off → each track → off</td></tr>
   </table>
 </section>

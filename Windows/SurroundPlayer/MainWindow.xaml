@@ -139,8 +139,19 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="PositionText" Text="0:00" FontSize="12" VerticalAlignment="Center"
                                        HorizontalAlignment="Right" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <!-- chapter marks: behind the slider, so its thumb and track cover them -->
+                            <Canvas x:Name="ChapterMarks" Grid.Column="1" IsHitTestVisible="False"
+                                    SizeChanged="ChapterMarks_SizeChanged" />
                             <Slider x:Name="PositionSlider" Grid.Column="1" Minimum="0" Maximum="1" IsEnabled="False" IsTabStop="False"
                                     IsThumbToolTipEnabled="False" VerticalAlignment="Center" />
+                            <!-- the chapter under the mouse, above the seek bar -->
+                            <Canvas Grid.Column="1" IsHitTestVisible="False">
+                                <Border x:Name="ChapterTip" Visibility="Collapsed" Padding="8,4" CornerRadius="4" BorderThickness="1"
+                                        Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                                        BorderBrush="{ThemeResource SurfaceStrokeColorDefaultBrush}">
+                                    <TextBlock x:Name="ChapterTipText" FontSize="12" MaxWidth="360" TextTrimming="CharacterEllipsis" />
+                                </Border>
+                            </Canvas>
                             <TextBlock x:Name="DurationText" Grid.Column="2" Text="0:00" FontSize="12" VerticalAlignment="Center"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Grid>
@@ -171,6 +182,16 @@
                             </StackPanel>
                             <StackPanel x:Name="RightControls" Grid.Column="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right"
                                         VerticalAlignment="Center">
+                                <DropDownButton x:Name="ChapterButton" IsTabStop="False" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE8FD;" FontSize="14" />
+                                        <TextBlock x:Name="ChapterLabel" FontSize="12" MaxWidth="130"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout x:Name="ChapterMenu" Opening="ChapterMenu_Opening" />
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
                                 <DropDownButton x:Name="SubtitleButton" IsTabStop="False" Visibility="Collapsed"
                                                 ToolTipService.ToolTip="Subtitles (S: next)">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -240,10 +261,12 @@
                           RightTapped="PlaylistView_RightTapped">
                     <ListView.ItemTemplate>
                         <DataTemplate x:DataType="local:Track">
+                            <StackPanel>
                             <Grid ColumnSpacing="6" Padding="0,4" ToolTipService.ToolTip="{x:Bind Path}">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="16" />
                                     <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <FontIcon Glyph="{x:Bind Indicator, Mode=OneWay}" FontSize="12"
@@ -255,7 +278,38 @@
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{x:Bind Ext}" FontSize="10" VerticalAlignment="Center"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <Button Grid.Column="3" Click="ChapterRows_Click" IsTabStop="False" Background="Transparent"
+                                        BorderThickness="0" Padding="6" MinWidth="0" MinHeight="0" VerticalAlignment="Center"
+                                        Visibility="{x:Bind HasChapters, Mode=OneWay}"
+                                        AutomationProperties.Name="Show or hide chapters" ToolTipService.ToolTip="Show or hide chapters">
+                                    <FontIcon Glyph="{x:Bind ChapterChevron, Mode=OneWay}" FontSize="10" />
+                                </Button>
                             </Grid>
+                            <!-- the chapters of a file that has been played, one row each: click to jump there -->
+                            <ItemsControl ItemsSource="{x:Bind ChapterRows, Mode=OneWay}" IsTabStop="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:Chapter">
+                                        <Button Click="Chapter_Click" IsTabStop="False" Background="Transparent" BorderThickness="0"
+                                                Padding="22,4,6,4" MinHeight="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                AutomationProperties.Name="{x:Bind Title}" ToolTipService.ToolTip="{x:Bind Title}">
+                                            <Grid ColumnSpacing="6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <FontIcon Glyph="{x:Bind Mark, Mode=OneWay}" FontSize="9"
+                                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+                                                <TextBlock Grid.Column="1" Text="{x:Bind Title}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           FontWeight="{x:Bind Weight, Mode=OneWay}" />
+                                                <TextBlock Grid.Column="2" Text="{x:Bind Time}" FontSize="12"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </StackPanel>
                         </DataTemplate>
                     </ListView.ItemTemplate>
                 </ListView>

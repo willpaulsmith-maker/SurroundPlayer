@@ -216,6 +216,8 @@ static int fq_count(FrameQueue *f) {
 #define TAP_MARKERS 128
 #define TAP_RATE 48000
 
+typedef struct { double start; char title[256]; } Chapter;
+
 struct PCPlayer {
     PCVideoCallback vcb;
     PCEventCallback ecb;
@@ -302,6 +304,8 @@ struct PCPlayer {
     PCInfo pend_info;                // the next file's info, swapped in when the join is heard
     uint8_t *pend_art;
     int pend_art_size;
+    Chapter *chap, *pend_chap;       // chapters of the file being heard / the next one (read under `lock`)
+    int n_chap, n_pend_chap;
     AVFormatContext *old_fmt;        // the previous file's context, closed at the next switch/close
     int mc_req_ch, mc_req_rate;      // exclusive PCM request this file made (gapless must match)
     int plan_mode, plan_up, plan_ch; // the route this file asked for (before any device fallback)
@@ -1134,6 +1138,11 @@ static void check_next(PCPlayer *p) {
     p->art_size = p->pend_art_size;
     p->pend_art = NULL;
     p->pend_art_size = 0;
+    av_freep(&p->chap);
+    p->chap = p->pend_chap;
+    p->n_chap = p->n_pend_chap;
+    p->pend_chap = NULL;
+    p->n_pend_chap = 0;
     p->last_pos = p->item_offset;
     atomic_store(&p->pending, 0);
     pc_mutex_unlock(&p->lock);
@@ -1315,6 +1324,49 @@ static int gapless_ok(PCPlayer *p, AVFormatContext *nf, int *as) {
 }
 
 // Gapless: at the end of the current file, continue into the next one if it is eligible.
+static int chapter_cmp(const void *a, const void *b) {
+    double d = ((const Chapter *)a)->start - ((const Chapter *)b)->start;
+    return d < 0 ? -1 : d > 0;
+}
+
+// The file's chapters (MP4/M4B, MKV, ...) on the player's timeline (0 = the start of the file), in time order.
+// Entries past the end and repeats of the same start are dropped. av_free the result; NULL if there are none.
+static Chapter *read_chapters(AVFormatContext *f, double start_time, int *count) {
+    *count = 0;
+    if (!f->nb_chapters) return NULL;
+    Chapter *c = av_calloc(f->nb_chapters, sizeof(*c));
+    if (!c) return NULL;
+    double dur = f->duration != AV_NOPTS_VALUE ? f->duration / (double)AV_TIME_BASE : 0;
+    int n = 0;
+    for (unsigned i = 0; i < f->nb_chapters; i++) {
+        const AVChapter *ch = f->chapters[i];
+        double t = ch->start * av_q2d(ch->time_base) - start_time;
+        if (t < 0) t = 0;
+        if (dur > 0 && t >= dur) continue;
+        c[n].start = t;
+        const char *title = meta(ch->metadata, "title");
+        if (title) {
+            while (*title == ' ') title++;
+            size_t len = strlen(title), max = sizeof(c[n].title) - 1;
+            if (len > max) for (len = max; len > 0 && ((unsigned char)title[len] & 0xC0) == 0x80;) len--;   // whole UTF-8 characters
+            while (len > 0 && (unsigned char)title[len - 1] <= ' ') len--;
+            memcpy(c[n].title, title, len);
+            for (size_t k = 0; k < len; k++) if ((unsigned char)c[n].title[k] < ' ') c[n].title[k] = ' ';
+        }
+        n++;
+    }
+    qsort(c, (size_t)n, sizeof(*c), chapter_cmp);
+    int m = 0;
+    for (int i = 0; i < n; i++) {
+        if (m > 0 && c[i].start - c[m - 1].start < 0.001) {
+            if (!c[m - 1].title[0]) c[m - 1] = c[i];
+        } else c[m++] = c[i];
+    }
+    if (!m) av_freep(&c);
+    *count = m;
+    return c;
+}
+
 // Returns 1 when the demuxer now reads the next file (a switch marker is queued for the audio
 // thread), 0 to end playback as usual.
 static int try_gapless(PCPlayer *p) {
@@ -1366,6 +1418,9 @@ static int try_gapless(PCPlayer *p) {
     int64_t br = audio_stream_bitrate(nf, ast);
     ni.source_bitrate = br > INT32_MAX ? INT32_MAX : (int)br;
 
+    int n_chap = 0;
+    Chapter *chap = read_chapters(nf, nstart, &n_chap);
+
     double old_dur = p->fmt->duration != AV_NOPTS_VALUE ? p->fmt->duration / (double)AV_TIME_BASE : 0;
     pc_mutex_lock(&p->lock);
     double prov = p->dmx_offset + old_dur;   // refined by the audio thread when it reaches the join
@@ -1378,6 +1433,9 @@ static int try_gapless(PCPlayer *p) {
     av_freep(&p->pend_art);
     p->pend_art = art;
     p->pend_art_size = art_size;
+    av_freep(&p->pend_chap);
+    p->pend_chap = chap;
+    p->n_pend_chap = n_chap;
     p->pend_offset = NAN;
     atomic_store(&p->pending, 1);
     p->dmx_offset = prov;
@@ -1800,6 +1858,7 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         goto fail;
     }
     p->start_time = p->fmt->start_time != AV_NOPTS_VALUE ? p->fmt->start_time / (double)AV_TIME_BASE : 0;
+    p->chap = read_chapters(p->fmt, p->start_time, &p->n_chap);
 
     int vbest = av_find_best_stream(p->fmt, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
     for (unsigned i = 0; i < p->fmt->nb_streams; i++) {
@@ -1990,6 +2049,9 @@ static void close_internal(PCPlayer *p, int keep_out) {
     avcodec_free_context(&p->sw_dec);
     av_freep(&p->pend_art);
     p->pend_art_size = 0;
+    av_freep(&p->chap);
+    av_freep(&p->pend_chap);
+    p->n_chap = p->n_pend_chap = 0;
     atomic_store(&p->pending, 0);
     for (int i = 0; i < p->n_sub; i++) {
         av_freep(&p->subt[i].path);
@@ -2134,6 +2196,26 @@ void pc_player_audio_track_name(PCPlayer *p, int index, char *buf, int len) {
     const char *title = meta(st->metadata, "title");
     snprintf(buf, len, "%d: %s%s%s%s%s", index + 1, lang ? lang : "", lang ? " - " : "", desc,
              title ? " - " : "", title ? title : "");
+}
+
+int pc_player_chapter_count(PCPlayer *p) {
+    pc_mutex_lock(&p->lock);
+    int n = p->is_open ? p->n_chap : 0;
+    pc_mutex_unlock(&p->lock);
+    return n;
+}
+
+int pc_player_chapter(PCPlayer *p, int index, double *start, char *title, int len) {
+    int ok = 0;
+    if (len > 0) title[0] = 0;
+    pc_mutex_lock(&p->lock);
+    if (p->is_open && index >= 0 && index < p->n_chap) {
+        *start = p->chap[index].start;
+        snprintf(title, (size_t)len, "%s", p->chap[index].title);
+        ok = 1;
+    }
+    pc_mutex_unlock(&p->lock);
+    return ok ? 0 : -1;
 }
 
 int pc_player_subtitle_track_count(PCPlayer *p) { return p->is_open ? atomic_load(&p->n_sub) : 0; }

@@ -81,6 +81,8 @@ public sealed partial class MainWindow : Window
         Root.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(Root_PointerPressedAnywhere), true);
         PositionSlider.AddHandler(UIElement.PointerReleasedEvent, new PointerEventHandler((_, _) => EndScrub()), true);
         PositionSlider.AddHandler(UIElement.PointerCaptureLostEvent, new PointerEventHandler((_, _) => EndScrub()), true);
+        PositionSlider.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, e) => ShowChapterTip(e.GetCurrentPoint(PositionSlider).Position.X)), true);
+        PositionSlider.AddHandler(UIElement.PointerExitedEvent, new PointerEventHandler((_, _) => ChapterTip.Visibility = Visibility.Collapsed), true);
         PositionSlider.ValueChanged += (_, e) => { if (!_updatingSlider) PositionText.Text = TimeString(e.NewValue); };
 
         _hideTimer = DispatcherQueue.CreateTimer();
@@ -155,7 +157,9 @@ public sealed partial class MainWindow : Window
         switch (e.PropertyName)
         {
             case nameof(PlayerModel.Position): UpdatePosition(); break;
-            case nameof(PlayerModel.Duration): UpdatePosition(); break;
+            case nameof(PlayerModel.Duration): UpdatePosition(); DrawChapterMarks(); break;
+            case nameof(PlayerModel.Chapters): DrawChapterMarks(); UpdateChapterButton(); break;
+            case nameof(PlayerModel.CurrentChapter): UpdateChapterButton(); break;
             case nameof(PlayerModel.IsPlaying):
                 PlayGlyph.Glyph = Model.IsPlaying ? "" : "";   // Pause / Play
                 break;
@@ -323,7 +327,7 @@ public sealed partial class MainWindow : Window
         DeviceIcon.Glyph = d?.IsHdmi == true ? "" : "";   // TVMonitor / Speakers
     }
 
-    private static string TimeString(double t)
+    internal static string TimeString(double t)
     {
         if (!double.IsFinite(t) || t <= 0) return "0:00";
         int s = (int)Math.Floor(t);
@@ -641,7 +645,7 @@ public sealed partial class MainWindow : Window
 
     private void BarGrid_SizeChanged(object sender, SizeChangedEventArgs e) => FitRightControls();
 
-    /// The right-hand group (CC, audio track, format, badge) is right-aligned in its half of the
+    /// The right-hand group (chapters, CC, audio track, format, badge) is right-aligned in its half of the
     /// bar, so when too wide it would be clipped from the left, hiding the buttons. Drop the
     /// labels instead, least useful first; the buttons and their menus stay.
     private void FitRightControls()
@@ -649,14 +653,87 @@ public sealed partial class MainWindow : Window
         if (BarGrid.ActualWidth <= 0) return;
         double avail = (BarGrid.ActualWidth - TransportPanel.ActualWidth) / 2 - BarGrid.ColumnSpacing;
         SourceFormatText.Visibility = Model.SourceFormat.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ChapterLabel.Visibility = Visibility.Visible;
         AudioTrackLabel.Visibility = Visibility.Visible;
         SubtitleLabel.Visibility = Visibility.Visible;
-        foreach (var label in new FrameworkElement[] { AudioTrackLabel, SubtitleLabel, SourceFormatText })
+        foreach (var label in new FrameworkElement[] { ChapterLabel, AudioTrackLabel, SubtitleLabel, SourceFormatText })
         {
             RightControls.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             if (RightControls.DesiredSize.Width <= avail) break;
             label.Visibility = Visibility.Collapsed;
         }
+    }
+
+    // ------------------------------------------------------------------ chapters
+
+    internal UIElement SnapshotRoot => Root;
+    internal double SnapshotSliderWidth => PositionSlider.ActualWidth;
+
+    private void UpdateChapterButton()
+    {
+        ChapterButton.Visibility = Model.Chapters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        string name = Model.CurrentChapter?.Title ?? "";
+        ChapterLabel.Text = name;
+        ToolTipService.SetToolTip(ChapterButton, (name.Length > 0 ? $"Chapter: {name}" : "Chapters") + " (Page Up / Page Down)");
+        FitRightControls();
+    }
+
+    private void ChapterMenu_Opening(object sender, object e)
+    {
+        ChapterMenu.Items.Clear();
+        foreach (var c in Model.Chapters)
+        {
+            var item = new ToggleMenuFlyoutItem { Text = c.Title, KeyboardAcceleratorTextOverride = c.Time, IsChecked = c == Model.CurrentChapter };
+            item.Click += (_, _) => Model.GoToChapter(c);
+            ChapterMenu.Items.Add(item);
+        }
+    }
+
+    private void Chapter_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is Chapter c) Model.GoToChapter(c);
+    }
+
+    private void ChapterRows_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is Track t) Model.ToggleChapterRows(t);
+    }
+
+    // the slider's thumb is 18 px wide, so its centre (the time) travels from 9 px to the width less 9
+    private const double ThumbHalf = 9;
+
+    private void ChapterMarks_SizeChanged(object sender, SizeChangedEventArgs e) => DrawChapterMarks();
+
+    private void DrawChapterMarks()
+    {
+        ChapterMarks.Children.Clear();
+        double travel = ChapterMarks.ActualWidth - 2 * ThumbHalf, dur = Model.Duration;
+        if (travel <= 0 || dur <= 0) return;
+        foreach (var c in Model.Chapters)
+        {
+            if (c.Start < 0.5 || c.Start >= dur) continue;   // no mark at the very start
+            var mark = new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = 2, Height = 12, Fill = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            };
+            Canvas.SetLeft(mark, ThumbHalf + travel * c.Start / dur - 1);
+            Canvas.SetTop(mark, (ChapterMarks.ActualHeight - mark.Height) / 2);
+            ChapterMarks.Children.Add(mark);
+        }
+    }
+
+    /// The time and chapter at `x` on the seek bar (only for files with chapters).
+    internal void ShowChapterTip(double x)
+    {
+        double width = PositionSlider.ActualWidth, travel = width - 2 * ThumbHalf;
+        if (Model.Chapters.Count == 0 || Model.Duration <= 0 || travel <= 0) { ChapterTip.Visibility = Visibility.Collapsed; return; }
+        double t = Math.Clamp((x - ThumbHalf) / travel, 0, 1) * Model.Duration;
+        string name = Model.Chapters.LastOrDefault(c => c.Start <= t)?.Title ?? "";
+        ChapterTipText.Text = name.Length > 0 ? $"{TimeString(t)}   {name}" : TimeString(t);
+        ChapterTip.Visibility = Visibility.Visible;
+        ChapterTip.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        Canvas.SetLeft(ChapterTip, Math.Clamp(x - ChapterTip.DesiredSize.Width / 2, 0, Math.Max(0, width - ChapterTip.DesiredSize.Width)));
+        Canvas.SetTop(ChapterTip, -ChapterTip.DesiredSize.Height - 2);
     }
 
     private void SubtitleMenu_Opening(object sender, object e)
@@ -756,6 +833,9 @@ public sealed partial class MainWindow : Window
 
     private void PlaylistView_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
+        // not from the chapters arrow: two quick clicks there would restart the file
+        for (var d = e.OriginalSource as DependencyObject; d != null && d is not ListViewItem; d = VisualTreeHelper.GetParent(d))
+            if (d is Button) return;
         if ((e.OriginalSource as FrameworkElement)?.DataContext is Track t) Model.Play(t);
     }
 
@@ -767,7 +847,8 @@ public sealed partial class MainWindow : Window
 
     private void PlaylistView_RightTapped(object sender, RightTappedRoutedEventArgs e)
     {
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is not Track t) return;
+        var at = (e.OriginalSource as FrameworkElement)?.DataContext;
+        if ((at as Track ?? (at as Chapter)?.Track) is not { } t) return;
         if (!PlaylistView.SelectedItems.Contains(t)) { PlaylistView.SelectedItems.Clear(); PlaylistView.SelectedItems.Add(t); }
         var targets = PlaylistView.SelectedItems.Cast<Track>().ToList();
         var menu = new MenuFlyout();
@@ -891,6 +972,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.Right: Model.Skip(10); break;
             case VirtualKey.Up when focused is not ListViewItem: Model.Skip(60); break;
             case VirtualKey.Down when focused is not ListViewItem: Model.Skip(-60); break;
+            case VirtualKey.PageDown when Model.Chapters.Count > 0: Model.NextChapter(); break;   // else it scrolls the playlist
+            case VirtualKey.PageUp when Model.Chapters.Count > 0: Model.PreviousChapter(); break;
             case VirtualKey.F: ToggleFullScreen(); break;
             case VirtualKey.V: Model.VisualizerEnabled = !Model.VisualizerEnabled; break;
             case (VirtualKey)221 or VirtualKey.N: _vis?.NextPreset(); break;       // ]
