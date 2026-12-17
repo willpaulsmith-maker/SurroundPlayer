@@ -296,10 +296,10 @@ public sealed class SettingsDialog : ContentDialog
         voc.Children.Add(vocRow);
         _vocalOn.Click += (_, _) => { if (!_loading) _m.Vocal = _vocalOn.IsChecked == true; };
         voc.Children.Add(Note(
-            "Brings voices forward, by up to about 9 dB where speech is clearest. In 5.1 and 7.1 it lifts the centre channel, where films " +
-            "put the dialogue; in stereo it lifts what is in the middle of the mix, so instruments at the sides stay as they are but " +
-            "others in the middle (a snare, a solo) come up too. If loud passages sound squeezed, lower Pre-gain under Loudness. " +
-            "Tracks passed through untouched as Dolby Digital or DTS can't be changed; turn pass-through off above to include them."));
+            "Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. " +
+            "In 5.1 and 7.1 the voice is the centre channel, where films put the dialogue; in stereo it is what is in the middle of the mix, " +
+            "so a snare or a solo there comes up too. While it's on, Dolby Digital and DTS tracks are decoded and re-encoded instead of " +
+            "passing through untouched. If loud passages sound squeezed, lower Pre-gain under Loudness."));
         panel.Children.Add(voc);
 
         panel.Children.Add(Section("Loudness"));

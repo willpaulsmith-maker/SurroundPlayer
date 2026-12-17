@@ -540,8 +540,21 @@ for m in --mc-pcm "--dts --no-passthrough" "--no-passthrough"; do
     run "$W/ve_51.flac" "$W/v60.raw" $m --no-upmix && run "$W/ve_51.flac" "$W/v61.raw" $m --no-upmix --vocal 100 && {
         if [ "$m" != --mc-pcm ]; then for i in 0 1; do ff -f spdif -i "$W/v6$i.raw" -ac 6 -f f32le "$W/v6x.raw"; mv "$W/v6x.raw" "$W/v6$i.raw"; done; fi
         within "vocal 100%, 5.1 $m: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.2 5,8 7.5,10 -0.2,2.5
-        within "vocal 100%, 5.1 $m: front left" "$(vl "$W/v60.raw" 6 0)" "$(vl "$W/v61.raw" 6 0)" -0.3,0.3 -0.3,0.3 -0.3,0.3 -0.3,0.3
+        within "vocal 100%, 5.1 $m: front left ducked under the voice" "$(vl "$W/v60.raw" 6 0)" "$(vl "$W/v61.raw" 6 0)" -0.6,0.3 -8.5,-4 -7,-3 -1.5,0.3
     }
+done
+# what 1.9.0 missed: a loud master, where a limited boost alone did next to nothing. Voice (1 and 3 kHz, middle) against
+# other sounds at the sides (1.4 and 2.4 kHz, out of phase), clipping-loud
+LV="0.3*sin(2*PI*1000*t)+0.2*sin(2*PI*3000*t)+0.2*sin(2*PI*70*t)"; LS="0.15*sin(2*PI*1400*t)+0.15*sin(2*PI*2400*t)"
+ff -f lavfi -i "aevalsrc=$LV+$LS|$LV-($LS):s=48000:d=5" -t 5 -c:a flac "$W/ve_master.flac"
+run "$W/ve_master.flac" "$W/vm0.raw" $VP && run "$W/ve_master.flac" "$W/vm1.raw" $VP --vocal 100 && {
+    r=$("$PY" -I -c "
+b=[float(v) for v in '$("$PY" -I "$W/lev.py" "$W/vm0.raw" 2 0 1000 3000 1400 2400)'.split()]; x=[float(v) for v in '$("$PY" -I "$W/lev.py" "$W/vm1.raw" 2 0 1000 3000 1400 2400)'.split()]
+d=[q-p for p,q in zip(b,x)]; c=(d[0]+d[1]-d[2]-d[3])/2; print('%s voice against the sides %+.1f dB' % ('ok' if c > 7 else 'BAD', c))")
+    case "$r" in ok*) pass "vocal 100%, loud master: ${r#ok }";; *) fail "vocal 100%, loud master: ${r#BAD }";; esac
+}
+for a in "--pcm --no-upmix" "--mc-pcm --upmix" "--upmix" "--dts --upmix"; do
+    run "$W/ve_mid.flac" "$W/vtg.raw" $a --vocal 100 --vocal-toggle-ms 5 && pass "vocal switched on and off while playing ($a)"
 done
 run "$W/ve_loud.flac" "$W/vel.raw" $VP --vocal 100 && {
     r=$("$PY" -I -c "

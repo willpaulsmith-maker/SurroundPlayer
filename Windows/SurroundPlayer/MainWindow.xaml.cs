@@ -119,7 +119,23 @@ public sealed partial class MainWindow : Window
         UpdateAll();
         UpdateVisualizer();
         DebugTrace.Log("window: ready");
-        if (files.Length > 0) Model.Add(files, playFirst: true);
+        if (files.Length > 0) { _lastOpened = DateTime.UtcNow; Model.Add(files, playFirst: true); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
+    private DateTime _lastOpened = DateTime.MinValue;   // when files last came from the command line
+
+    /// The player was started again ("Open with", a shortcut): play its files here, or just come to the front.
+    internal void OpenFromOtherStart(string[] files)
+    {
+        if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } p) p.Restore();
+        Activate();
+        SetForegroundWindow(WinRT.Interop.WindowNative.GetWindowHandle(this));
+        if (files.Length == 0) return;
+        // "Open with" on several files starts the player once per file: play the first and queue the others
+        bool first = DateTime.UtcNow - _lastOpened > TimeSpan.FromSeconds(2.5);
+        _lastOpened = DateTime.UtcNow;
+        Model.Add(files, playFirst: first);
     }
 
     // ------------------------------------------------------------------ window size

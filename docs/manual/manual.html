@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.9.0</div>
+    <div class="kicker">User Manual · Version 1.9.1</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -214,6 +214,8 @@
   <div class="box tip"><b class="h">Tip</b>With the portable version, to open music by double-clicking it in Explorer,
     right-click a file → <b>Open with</b> → <b>Choose another app</b> → <b>Choose an app on your PC</b>, and pick the
     Surround Player <code>.exe</code>. You can also drag files onto the program's icon.</div>
+  <p>Only one copy of Surround Player runs at a time (1.9.1). Opening a file from Explorer while it's running plays it in the window
+    you already have.</p>
   <p>Settings, the saved playlist and the recent-files list are kept in <code>%LOCALAPPDATA%\SurroundPlayer</code>;
     uninstalling leaves them there. To update, run the new installer (or replace the portable <code>.exe</code>);
     your settings are kept.</p>
@@ -493,11 +495,12 @@
   </ul>
 
   <h3>Vocals <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.9, Windows)</span></h3>
-  <p><b>Vocal enhancement</b> brings voices forward, and <b>Amount</b> sets how much: up to about 9&nbsp;dB at 100%, where speech is
-    clearest. In 5.1 and 7.1 it lifts the centre channel, where films put the dialogue. In stereo, also when it's upmixed, it lifts
-    what is in the middle of the mix; instruments at the sides stay as they are, but others in the middle (a snare, a solo) come up
-    too. If loud passages sound squeezed, lower <b>Pre-gain</b> under Loudness. Tracks passed through as Dolby Digital or DTS can't
-    be changed; turn passthrough off to include them.</p>
+  <p><b>Vocal enhancement</b> brings voices forward, and <b>Amount</b> sets how much: at 100% they are lifted by up to about
+    9&nbsp;dB, where speech is clearest, and everything else is turned down in the same range while someone speaks or sings (1.9.1). 0% does
+    nothing. In 5.1 and 7.1 the voice is the centre channel, where films put the dialogue. In stereo, also when it's upmixed, it is what
+    is in the middle of the mix, so others there (a snare, a solo) come up too. If loud passages sound squeezed, lower <b>Pre-gain</b>
+    under Loudness. A track that passes through as Dolby Digital or DTS can't be changed, so while this is on those are decoded and
+    encoded again.</p>
   <figure class="half"><img src="images/settings-vocals.png" alt="Settings: vocals">
     <figcaption>Figure 10 — Settings ▸ Vocals.</figcaption></figure>
 

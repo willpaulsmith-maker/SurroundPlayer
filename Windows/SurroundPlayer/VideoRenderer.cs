@@ -137,6 +137,7 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
 
     /// Engine presenter thread: show this frame now.
     private int _traced;
+    private bool _drawFailed;
 
     public void Present(IntPtr frame)
     {
@@ -149,7 +150,18 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
             Native.pc_frame_retain(frame);
             ReleaseLast();
             _last = frame;
-            Draw();
+            // an exception that leaves this callback would end the whole program: a frame the graphics driver
+            // refuses (memory short after several reopens, the device reset) is skipped instead
+            try { Draw(); }
+            catch (Exception e)
+            {
+                ReleaseLast();
+                ClearViews();
+                if (!_drawFailed) CrashLog.Write("caught: a video frame couldn't be drawn", e);
+                _drawFailed = true;
+                return;
+            }
+            _drawFailed = false;
             if (trace) DebugTrace.Log($"present #{_traced++}: drawn");
         }
     }
@@ -166,6 +178,10 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
             Draw();
         }
     }
+
+    /// The same file is opened again (a setting changed): let go of the old decoder's textures, which the cached views
+    /// keep in memory, but leave the last picture up until the first new one.
+    public void DropViews() { lock (_lock) ClearViews(); }
 
     private void ClearViews()
     {

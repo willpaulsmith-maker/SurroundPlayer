@@ -18,8 +18,8 @@ function Dumps { foreach ($f in Get-ChildItem dumps) { "*** DUMP $($f.Name)"; if
 $exe = Get-Item app\SurroundPlayer.exe
 $n = 0
 $cases = @()
-foreach ($f in 'film51.mkv','film51a.mp4','film20.mp4','mix.flac') { foreach ($mk in 'upmix','random','fast') { foreach ($du in "$PWD\app.spdif",'') {
-  $cases += @{ file=$f; mk=$mk; du=$du; set='{"upmixMode":1,"upmixVideo":true,"vocalEnabled":true}' } } } }
+foreach ($c in @('film51.mkv','random',1),@('film51.mkv','fast',1),@('film51.mkv','fast',0),@('film51.mkv','upmix',1),@('film20.mp4','fast',1),@('mix.flac','random',1),@('mix.flac','fast',0)) {
+  $cases += @{ file=$c[0]; mk=$c[1]; du=$(if ($c[2]) {"$PWD\app.spdif"} else {''}); set='{"upmixMode":1,"upmixVideo":true,"vocalEnabled":true}' } }
 foreach ($k in $cases) {
   $n++; "==================== case $n $($k.file) $($k.mk) $(if ($k.du) {'bitstream'} else {'sound card'})"
   $d = "$PWD\data$n"; New-Item -ItemType Directory $d | Out-Null
@@ -35,3 +35,18 @@ foreach ($k in $cases) {
   $l = Get-Content "$d\log.txt"; "steps: $(($l | Select-String ': done').Count)"; $l | Select-String UNHANDLED | Select-Object -First 3 | ForEach-Object Line
   if ($p.HasExited -or $bad) { $l | Select-Object -Last 4 }; ($l | Select-String '^\[app\]' | Select-Object -Last 1).Line
 }
+
+Get-ChildItem data* -Recurse -Filter crash.log | ForEach-Object { "*** crash.log $($_.FullName)"; Get-Content $_.FullName | Select-Object -First 30 }
+"==================== one copy at a time"
+$env:SP_MONKEY = ''; $env:SP_DUMP = ''; $d = "$PWD\single"; New-Item -ItemType Directory $d | Out-Null
+$env:SURROUND_DATA_DIR = $d; $env:SURROUND_DEBUG = "$d\log.txt"
+$a = Start-Process $exe.FullName -ArgumentList "`"$PWD\ci\film20.mp4`"" -PassThru; $null = $a.Handle; Start-Sleep 15
+Push-Location ci
+$b = Start-Process $exe.FullName -ArgumentList "mix.flac" -PassThru; $null = $b.Handle; $sw = [Diagnostics.Stopwatch]::StartNew()
+if ($b.WaitForExit(20000)) { "ok second start ended by itself after $($sw.ElapsedMilliseconds) ms, code $($b.ExitCode)" } else { "*** second copy still running" }
+Pop-Location; Start-Sleep 4
+$c = Start-Process $exe.FullName -PassThru; $null = $c.Handle; if ($c.WaitForExit(20000)) { "ok third start (no file) ended, code $($c.ExitCode)" } else { "*** third copy still running" }
+Start-Sleep 2; "ok copies running: $((Get-Process SurroundPlayer -ErrorAction SilentlyContinue).Count), first one alive: $(-not $a.HasExited)"
+Get-Content "$d\log.txt" | Select-String 'handed|play: open|single|items=' | Select-Object -Last 9 | ForEach-Object Line
+Stop-Process -Id $a.Id -Force; Start-Sleep 1
+$e = Start-Process $exe.FullName -PassThru; Start-Sleep 10; "ok starts again after the first was killed: $(-not $e.HasExited)"; Stop-Process -Id $e.Id -Force

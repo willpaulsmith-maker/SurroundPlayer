@@ -73,7 +73,20 @@ public sealed partial class PlayerModel
     public double PreGainDb { get => _settings.preGainDb; set { var v = Math.Clamp((int)Math.Round(value), -12, 0); SetLoud(() => _settings.preGainDb = v, _settings.preGainDb != v); } }
 
     // vocal enhancement (1.9.0): after the pre-gain, before the upmix; independent of the loudness switch
-    public bool Vocal { get => _settings.vocalEnabled; set => SetLoud(() => _settings.vocalEnabled = value, _settings.vocalEnabled != value); }
+    // A Dolby Digital / DTS track that passes through can't be changed, so while this is on those are decoded instead.
+    public bool Vocal
+    {
+        get => _settings.vocalEnabled;
+        set
+        {
+            if (_settings.vocalEnabled == value) return;
+            SetLoud(() => _settings.vocalEnabled = value, true);
+            // only a track that passes through, or would without this, has to be reopened
+            bool passes = OutputMode == Native.PC_MODE_PASSTHROUGH
+                || (Ac3Passthrough && (SourceAudio.StartsWith("ac3 ", StringComparison.OrdinalIgnoreCase) || SourceAudio.StartsWith("dts", StringComparison.OrdinalIgnoreCase)));
+            if (passes && _isOpen && Current != null) Play(Current, Position, !IsPlaying, CurrentAudioTrack);
+        }
+    }
     public double VocalAmountPct { get => _settings.vocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetLoud(() => _settings.vocalAmountPct = v, _settings.vocalAmountPct != v); } }
 
     // Follow Windows volume (1.7.0): LoudListenDb is the level at full volume and the output's Windows volume moves it.
@@ -189,7 +202,8 @@ public sealed partial class PlayerModel
         Raise(nameof(UpmixMode));
         Raise(nameof(UpmixSettings));
         // on/off changes the output format: reopen the current item at the same position
-        if (reopen && _isOpen && Current != null) Play(Current, Position, !IsPlaying, CurrentAudioTrack);
+        // (a multichannel track isn't upmixed, so there it changes nothing and playback goes on undisturbed)
+        if (reopen && _isOpen && Current != null && Native.pc_player_source_channels(_player) <= 2) Play(Current, Position, !IsPlaying, CurrentAudioTrack);
     }
 
     /// Raised for any slider change (the settings dialog refreshes its labels).

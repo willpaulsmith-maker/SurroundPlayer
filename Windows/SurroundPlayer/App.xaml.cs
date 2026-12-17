@@ -57,9 +57,17 @@ public partial class App : Application
         }
         // files passed on the command line / "Open with" are added and played
         var files = argv.Where(a => !a.StartsWith("--")).ToArray();
+        if (!SingleInstance.Claim(files))
+        {
+            DebugTrace.Log("app: already running, files handed over");
+            Environment.Exit(0);
+            return;
+        }
+        CrashLog.Attach(this, msg => { if (_window != null) _window.Model.ErrorMessage = msg; });
         _window = new MainWindow(files);
         _window.Activate();
-        _window.Model.StartMonkey();
-        UnhandledException += (_, e) => DebugTrace.Log("UNHANDLED " + e.Exception);
+        var window = _window;
+        var ui = window.DispatcherQueue;
+        SingleInstance.Listen(more => ui.TryEnqueue(() => window.OpenFromOtherStart(more)));
     }
 }

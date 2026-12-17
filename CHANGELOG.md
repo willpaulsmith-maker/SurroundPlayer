@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.9.1] — 2026-12-17
+
+### Fixed
+- **Windows: Vocal enhancement could hardly be heard.** It only lifted voices, and on loud recordings the limiter took
+  nearly all of that back. Now it also turns everything else down in the same range while someone speaks or sings.
+- **Windows: Vocal enhancement now works on Dolby Digital and DTS films.** Those used to pass through untouched. While
+  it's on they are decoded and encoded again; switch it off and they pass through as before.
+- **Windows: switching the upmix on or off during a 5.1 or 7.1 track** no longer reopens the sound output. It never
+  changed anything there (only stereo is upmixed), and a crash was reported around it.
+
+### Changed
+- **Windows: only one copy runs at a time.** Opening a file while the player is running plays it in the window you
+  already have. Two copies used to compete for the sound output and for the saved settings and playlist.
+
+### Crash protection
+- **Windows:** changing a setting during a film reopens it, and each time the old film's graphics memory stayed in use
+  for a while. It's now freed at once, and a video frame the graphics driver refuses is skipped instead of ending
+  the player. Errors are written to `crash.log` in `%LOCALAPPDATA%\SurroundPlayer`.
+
+The Mac app has no changes in this version.
+
 ## [1.9.0] — 2026-12-17
 
 ### Added
