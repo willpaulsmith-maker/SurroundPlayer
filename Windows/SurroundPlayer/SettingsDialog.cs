@@ -238,7 +238,7 @@ public sealed class SettingsDialog : ContentDialog
 
         _upmixMode.SelectionChanged += (_, _) =>
         {
-            if (_loading || _upmixMode.SelectedIndex < 0) return;
+            if (_loading || _upmixMode.SelectedIndex < 0 || _m.UpmixBlocked) return;   // blocked: "Off" is only shown, not chosen
             _m.UpmixMode = (UpmixMode)_upmixMode.SelectedIndex;
             Load();
         };
@@ -464,16 +464,17 @@ public sealed class SettingsDialog : ContentDialog
     {
         bool wasLoading = _loading;
         _loading = true;
-        _upmixMode.SelectedIndex = (int)_m.UpmixMode;
-        bool on = _m.UpmixMode != UpmixMode.Off;
-        bool blocked = _wasBlocked = _m.UpmixBlocked;
+        // a 5.1 / 7.1 track isn't upmixed: show Off, and keep the saved choice for the next stereo track
+        bool blocked = _wasBlocked = _m.UpmixBlocked, on = _m.UpmixMode != UpmixMode.Off;
+        _upmixMode.SelectedIndex = blocked ? 0 : (int)_m.UpmixMode;
         _upmixMode.IsEnabled = !blocked;
-        _upmixBlurb.Text = blocked ? "This track already has surround sound, so there is nothing to upmix. Your choice comes back with the next stereo track."
+        _upmixBlurb.Text = blocked ? "This track already has surround sound, so there is nothing to upmix." +
+                (on ? $" {PlayerModel.UpmixModeTitles[(int)_m.UpmixMode]} comes back with the next stereo track." : "")
             : PlayerModel.UpmixModeBlurbs[(int)_m.UpmixMode] + (_m.UpmixAvailable ? ""
             : " Needs a surround output above (Dolby Digital, DTS or Multichannel PCM).");
-        _upmixControls.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        _upmixControls.IsHitTestVisible = _m.UpmixAvailable && !blocked;
-        _upmixControls.Opacity = _m.UpmixAvailable && !blocked ? 1 : 0.5;
+        _upmixControls.Visibility = on && !blocked ? Visibility.Visible : Visibility.Collapsed;
+        _upmixControls.IsHitTestVisible = _m.UpmixAvailable;
+        _upmixControls.Opacity = _m.UpmixAvailable ? 1 : 0.5;
         // with upmix on, stereo is always encoded as 5.1, so "Also encode stereo sources" is moot
         _stereo.IsEnabled = !on;
         _loading = wasLoading;

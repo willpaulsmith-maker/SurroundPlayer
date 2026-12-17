@@ -83,7 +83,7 @@ docs; this file is the context for continuing development.
   `pc_player_vocal_state` (-1 not running, 0 no voice, 1 centre, 2 fronts): the "Now:" line in Settings ▸ Vocals; badge " · VOCALS" (`VocalActive`).
   App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`. **While on, `passthrough` is 0** (`PlayerModel.Play`), and toggling it
   reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress "Vocal enhancement".
-- **Upmix with a multichannel track:** `UpmixBlocked` (`pc_player_source_channels` > 2): controls disabled, U ignored (1.9.2), no reopen (1.9.1).
+- **Upmix with a multichannel track:** `UpmixBlocked` (`pc_player_source_channels` > 2): controls disabled, U ignored (1.9.2), the mode box shows Off without saving it (1.9.3), no reopen (1.9.1).
   The user reported a 1.9.0 crash around this; no crash since 1.9.1. Never reproduced (~2,600 scripted changes in CI with VB-CABLE, software
   video). Hardened in 1.9.1: `VideoRenderer.Present` catches (an exception leaving that native callback ended the process), `DropViews` on a
   same-track reopen, `CrashLog.cs` (`crash.log` in DataDir; UI-thread exceptions are shown and survived).

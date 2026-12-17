@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.9.3] — 2026-12-17
+
+### Changed
+- **Windows: Settings shows Stereo Upmix as Off while a 5.1 or 7.1 track plays**, instead of the last mode you chose. That mode
+  is kept and comes back with the next stereo track.
+
+The Mac app has no changes in this version.
+
 ## [1.9.2] — 2026-12-17
 
 ### Fixed
