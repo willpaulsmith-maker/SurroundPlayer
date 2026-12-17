@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.9.2] — 2026-12-17
+
+### Fixed
+- **Windows: Vocal enhancement did nothing on many 5.1 and 7.1 tracks.** It only looked for a voice in the centre channel,
+  but a lot of surround music has the singer between the front left and right speakers. It now finds the voice in either.
+
+### Changed
+- **Windows: Vocal enhancement is stronger**: at 100%, voices up by as much as 12 dB (was 9) and the rest down by as much as 14 (was 8).
+- **Windows: you can see it working.** The output badge adds "VOCALS", and Settings ▸ Vocals says where it has found a voice.
+- **Windows: Stereo Upmix is greyed out while a 5.1 or 7.1 track plays**, and U does nothing then, as there is nothing to upmix.
+
+The Mac app has no changes in this version.
+
 ## [1.9.1] — 2026-12-17
 
 ### Fixed

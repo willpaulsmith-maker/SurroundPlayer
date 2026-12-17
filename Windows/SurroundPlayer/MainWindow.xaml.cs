@@ -213,6 +213,7 @@ public sealed partial class MainWindow : Window
                 VisLockIcon.Visibility = Model.VisLocked ? Visibility.Visible : Visibility.Collapsed;
                 FlashPreset();
                 break;
+            case nameof(PlayerModel.VocalActive):
             case nameof(PlayerModel.Title):
                 UpdateInfo();
                 FlashTitle();
@@ -249,7 +250,7 @@ public sealed partial class MainWindow : Window
         OutputBadge.Visibility = Model.OutputMode >= 0 ? Visibility.Visible : Visibility.Collapsed;
         bool bs = Model.IsBitstreaming;
         OutputBadgeText.Text = (bs ? (Model.BitstreamCodecName.Length == 0 ? "BITSTREAM" : Model.BitstreamCodecName.ToUpperInvariant()) : Model.PcmBadge)
-                               + (Model.UpmixActive ? " · UPMIX" : "");
+                               + (Model.UpmixActive ? " · UPMIX" : "") + (Model.VocalActive ? " · VOCALS" : "");
         OutputBadge.Background = bs ? (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"]
                                     : (Brush)Application.Current.Resources["ControlFillColorSecondaryBrush"];
         OutputBadgeText.Foreground = bs ? (Brush)Application.Current.Resources["TextOnAccentFillColorPrimaryBrush"]

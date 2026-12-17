@@ -59,19 +59,19 @@ docs; this file is the context for continuing development.
   [--volume-hw]`; regress "Follow volume". **Not heard on a real device yet.** "gapless pcm" joins only ~75% of the time here
   (FFmpeg 7, old code too).
 
-- **Vocal enhancement (2026-12-17, 1.9.0, redone in 1.9.1; Windows app; engine portable):** `pc_vocal.c/.h` (no FFmpeg types, identical in
-  Surround Bridge), `pc_player_set_vocal(p, %)`, `vocal_apply` right after each `pregain_apply` (so before the upmix and loudness).
-  1.9.0 only lifted, and the user heard nothing: on loud masters the limiter took the lift back, and their films passed through as AC3.
-  Now lift (bells 1.1 / 3 kHz, +9 dB at 3 kHz at 100%) **plus duck**: everything else up to -8 dB around 1.5 kHz while there is a voice.
-  Voice = front centre if the layout has one, else (L+R)/2 (side ducked), steered so one-sided sound isn't touched. 0% = bit-exact.
-  App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`; Settings ▸ Vocals. **While on, `passthrough` is 0**
-  (`PlayerModel.Play`), and toggling it reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress
-  "Vocal enhancement". Not heard by ear yet.
-- **Upmix on/off with a multichannel track (1.9.1)** doesn't reopen it any more (`pc_player_source_channels` > 2): nothing changes there.
-  The user reported a 1.9.0 crash around this. **Never reproduced**: ~2,600 scripted setting changes (upmix, vocals, passthrough,
-  codec, MC PCM, seek, pause) over 24 runs in CI with VB-CABLE, software video. Hardened instead (1.9.1): `VideoRenderer.Present` catches
-  (an exception leaving that native callback ended the process), `DropViews` on a same-track reopen (cached SRVs kept up to 96 slices
-  of old decoder pools alive), `CrashLog.cs` (`crash.log` in DataDir; UI-thread exceptions are shown and survived).
+- **Vocal enhancement (2026-12-17, 1.9.0, redone in 1.9.1 and 1.9.2; Windows app; engine portable):** `pc_vocal.c/.h` (no FFmpeg types,
+  identical in Surround Bridge; design at its top), `pc_player_set_vocal(p, %)`, `vocal_apply` right after each `pregain_apply` (so before
+  the upmix and loudness). Lift (+12 dB at 3 kHz at 100%) plus duck (up to -14 dB around 1.5 kHz while there is a voice), own limiter, 0% = bit-exact.
+  The user reported "no effect" twice: 1.9.0 only lifted (a loud master's limiter took it back; AC3 films passed through); 1.9.1 took only the
+  centre as the voice in 5.1 (music mixes with the singer in FL/FR: nothing). Now voice = centre and/or (L+R)/2: beside a centre the mid
+  counts if the centre is much weaker or both carry the same sound (0.25 s correlation), else it's ducked.
+  `pc_player_vocal_state` (-1 not running, 0 no voice, 1 centre, 2 fronts): the "Now:" line in Settings ▸ Vocals; badge " · VOCALS" (`VocalActive`).
+  App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`. **While on, `passthrough` is 0** (`PlayerModel.Play`), and toggling it
+  reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress "Vocal enhancement".
+- **Upmix with a multichannel track:** `UpmixBlocked` (`pc_player_source_channels` > 2): controls disabled, U ignored (1.9.2), no reopen (1.9.1).
+  The user reported a 1.9.0 crash around this; no crash since 1.9.1. Never reproduced (~2,600 scripted changes in CI with VB-CABLE, software
+  video). Hardened in 1.9.1: `VideoRenderer.Present` catches (an exception leaving that native callback ended the process), `DropViews` on a
+  same-track reopen, `CrashLog.cs` (`crash.log` in DataDir; UI-thread exceptions are shown and survived).
 
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);

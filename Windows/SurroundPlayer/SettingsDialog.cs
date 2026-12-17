@@ -259,6 +259,7 @@ public sealed class SettingsDialog : ContentDialog
     private readonly CheckBox _loudKeep = new() { Content = "Keep level (limit peaks instead of lowering the volume)" };
     private readonly ComboBox _loudTreble = new() { Header = "Above 12.5 kHz", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _vocalOn = new() { Content = "Vocal enhancement" };
+    private readonly TextBlock _vocalNow = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 20 };   // what it is doing right now
     private readonly CheckBox _vinylOn = new() { Content = "Vinyl feel" };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
     private LoudnessCurve? _curve;   // redrawn directly after every loudness change
@@ -294,11 +295,12 @@ public sealed class SettingsDialog : ContentDialog
         _loud.Children.RemoveAt(_loud.Children.Count - 1);
         voc.Children.Add(_vocalOn);
         voc.Children.Add(vocRow);
+        voc.Children.Add(_vocalNow);
         _vocalOn.Click += (_, _) => { if (!_loading) _m.Vocal = _vocalOn.IsChecked == true; };
         voc.Children.Add(Note(
             "Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. " +
-            "In 5.1 and 7.1 the voice is the centre channel, where films put the dialogue; in stereo it is what is in the middle of the mix, " +
-            "so a snare or a solo there comes up too. While it's on, Dolby Digital and DTS tracks are decoded and re-encoded instead of " +
+            "It looks for the voice in the centre channel, where films put the dialogue, and in the middle between the front speakers, where most " +
+            "music has the singer; a snare or a solo there comes up too. While it's on, Dolby Digital and DTS tracks are decoded and re-encoded instead of " +
             "passing through untouched. If loud passages sound squeezed, lower Pre-gain under Loudness."));
         panel.Children.Add(voc);
 
@@ -311,6 +313,11 @@ public sealed class SettingsDialog : ContentDialog
         (_listen, _listenLabel) = (_loudSliders[^1].Slider, _loudSliders[^1].Label);
         _loudFollow.Click += (_, _) => { if (!_loading) { _m.LoudFollowVolume = _loudFollow.IsChecked == true; ShowFollow(); } };
         _m.VolumeChanged += ShowFollow;
+        // while the dialog is open: what the vocal effect is doing, and upmix locked while a 5.1 track plays
+        var now = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        now.Tick += (_, _) => ShowNow();
+        Opened += (_, _) => now.Start();
+        Closed += (_, _) => now.Stop();
         Closed += (_, _) => _m.VolumeChanged -= ShowFollow;
         AddLoudSlider("Reference level", 10, 120, 1, () => _m.LoudRefDb, v => _m.LoudRefDb = v, v => $"{v:0} dB SPL");
         AddLoudSlider("Strength", 0, 100, 5, () => _m.LoudStrengthPct, v => _m.LoudStrengthPct = v, v => $"{v:0} %");
@@ -377,6 +384,21 @@ public sealed class SettingsDialog : ContentDialog
         _curve?.Update();
     }
 
+    private bool _wasBlocked;
+
+    private void ShowNow()
+    {
+        string text = !_m.Vocal ? "" : _m.VocalAmountPct == 0 ? "Now: off (0 %)" : _m.VocalState switch
+        {
+            1 => "Now: lifting a voice in the centre channel",
+            2 => "Now: lifting a voice in the middle of the front speakers",
+            0 => "Now: on, no voice at this moment",
+            _ => "Now: waiting for something to play",
+        };
+        if (_vocalNow.Text != text) _vocalNow.Text = text;
+        if (_m.UpmixBlocked != _wasBlocked) LoadUpmixMode();
+    }
+
     private void LoadLoudness()
     {
         bool wasLoading = _loading;
@@ -395,6 +417,7 @@ public sealed class SettingsDialog : ContentDialog
         }
         _loading = wasLoading;
         ShowFollow();   // (redraws the graph)
+        ShowNow();
     }
 
     private void AddSlider(string title, double min, double max, double step, Func<double> get, Action<double> set,
@@ -443,11 +466,14 @@ public sealed class SettingsDialog : ContentDialog
         _loading = true;
         _upmixMode.SelectedIndex = (int)_m.UpmixMode;
         bool on = _m.UpmixMode != UpmixMode.Off;
-        _upmixBlurb.Text = PlayerModel.UpmixModeBlurbs[(int)_m.UpmixMode] + (_m.UpmixAvailable ? ""
+        bool blocked = _wasBlocked = _m.UpmixBlocked;
+        _upmixMode.IsEnabled = !blocked;
+        _upmixBlurb.Text = blocked ? "This track already has surround sound, so there is nothing to upmix. Your choice comes back with the next stereo track."
+            : PlayerModel.UpmixModeBlurbs[(int)_m.UpmixMode] + (_m.UpmixAvailable ? ""
             : " Needs a surround output above (Dolby Digital, DTS or Multichannel PCM).");
         _upmixControls.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        _upmixControls.IsHitTestVisible = _m.UpmixAvailable;
-        _upmixControls.Opacity = _m.UpmixAvailable ? 1 : 0.5;
+        _upmixControls.IsHitTestVisible = _m.UpmixAvailable && !blocked;
+        _upmixControls.Opacity = _m.UpmixAvailable && !blocked ? 1 : 0.5;
         // with upmix on, stereo is always encoded as 5.1, so "Also encode stereo sources" is moot
         _stereo.IsEnabled = !on;
         _loading = wasLoading;
