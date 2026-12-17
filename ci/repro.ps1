@@ -1,36 +1,25 @@
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [System.Windows.Automation.AutomationElement]; $T = [System.Windows.Automation.TreeScope]
-function Find($root, $name, $type) {
-  $c = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
-  foreach ($e in $root.FindAll($T::Descendants, $c)) { if (-not $type -or $e.Current.ControlType.ProgrammaticName -like "*$type") { return $e } }
+$exe = Get-Item app\SurroundPlayer.exe; $d = "$PWD\u"; New-Item -ItemType Directory $d | Out-Null
+[IO.File]::WriteAllText("$d\settings.json", '{"upmixMode":2,"upmixVideo":true,"ac3Enabled":true}')
+$env:SURROUND_DATA_DIR = $d; $env:SURROUND_DEBUG = "$d\log.txt"; $env:SP_DUMP = "$d\out.bin"
+function Show($when) {
+  "==== $when"
+  foreach ($b in $w.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))) {
+    try { $s = $b.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection(); "combo '$($b.Current.Name)' = '$(($s | ForEach-Object { $_.Current.Name }) -join ',')' enabled $($b.Current.IsEnabled)" } catch { "combo '$($b.Current.Name)' ?" } }
+  foreach ($x in $w.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)))) { if ($x.Current.Name -match 'upmix|comes back|Dialogue locked|Surround level') { "text '$($x.Current.Name)'" } }
+  foreach ($x in $w.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Slider)))) { if ($x.Current.Name -eq 'Surround level') { "slider 'Surround level' shown" } }
+  "saved: $((Select-String -Path "$d\settings.json" -Pattern '"upmixMode"').Line.Trim())"
 }
-
-# page heap: any read or write outside an allocation stops at once; dumps for cdb
-foreach ($x in 'pcdump.exe','SurroundPlayer.exe') {
-  $k = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\$x"; New-Item $k -Force | Out-Null
-  if ($x -eq 'pcdump.exe') { Set-ItemProperty $k GlobalFlag 0x02000000 -Type DWord; Set-ItemProperty $k PageHeapFlags 3 -Type DWord }
-}
-$ld = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps'; New-Item $ld -Force | Out-Null
-New-Item -ItemType Directory dumps | Out-Null
-Set-ItemProperty $ld DumpFolder "$PWD\dumps" -Type ExpandString; Set-ItemProperty $ld DumpType 2 -Type DWord
-$cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"; "cdb: $(Test-Path $cdb)"
-function Dumps { foreach ($f in Get-ChildItem dumps) { "*** DUMP $($f.Name)"; if (Test-Path $cdb) { & $cdb -z $f.FullName -y "$PWD\.build\win-release" -c ".ecxr;kn 40;q" 2>&1 | Select-String -Pattern '^[0-9a-f]{2} |code|rip=|ExceptionCode' | Select-Object -First 45 | ForEach-Object Line }; Remove-Item $f.FullName } }
-$exe = Get-Item app\SurroundPlayer.exe
-$n = 0
-python -m pip install -q numpy imageio-ffmpeg 2>&1 | Select-Object -Last 1
-$out = '{"multichannelPcm":true,"upmixMode":1'
-$dd  = '{"upmixMode":1,"ac3Enabled":true'
-foreach ($c in @('m51_front.flac',$out,0),@('m51_centre.flac',$out,0),@('m51_front.flac',$dd,1),@('film_voice.ac3',$dd,1)) {
-  foreach ($v in 'off','on','live') {
-    $n++; $d = "$PWD\v$n"; New-Item -ItemType Directory $d | Out-Null
-    [IO.File]::WriteAllText("$d\settings.json", $c[1] + $(if ($v -eq 'on') {',"vocalEnabled":true,"vocalAmountPct":100}'} else {',"ac3Passthrough":' + $(if ($v -eq 'off') {'false'} else {'true'}) + '}'}))
-    $env:SURROUND_DATA_DIR = $d; $env:SURROUND_DEBUG = "$d\log.txt"; $env:SP_DUMP = "$d\out.bin"; $env:SP_MONKEY = $(if ($v -eq 'live') {'vocalon'} else {''})
-    $p = Start-Process $exe.FullName -ArgumentList "`"$PWD\ci\$($c[0])`"" -PassThru; $null = $p.Handle; Start-Sleep 30
-    if ($p.HasExited) { "*** EXITED" } else { Stop-Process -Id $p.Id -Force }; Start-Sleep 1
-    Set-Variable "d$v" $d
-  }
-  "==================== $($c[0]) $(if ($c[2]) {'Dolby Digital'} else {'multichannel PCM'})"
-  "on from the start:"; python ci\level.py "$doff\out.bin" "$don\out.bin" $c[2]
-  if ($c[0] -notlike '*.ac3') { "switched on while playing (4 s):"; python ci\level.py "$doff\out.bin" "$dlive\out.bin" $c[2] }
-  foreach ($x in $don,$dlive) { (Get-Content "$x\log.txt" | Select-String '^\[app\]' | Where-Object { $_ -match 'pos=1' } | Select-Object -Last 1).Line }
-}
+$p = Start-Process $exe.FullName -ArgumentList "`"$PWD\ci\m51_front.flac`" `"$PWD\ci\mix.flac`"" -PassThru; $null = $p.Handle
+for ($i = 0; $i -lt 60; $i++) { Start-Sleep 1; if ((Test-Path "$d\log.txt") -and (Select-String -Path "$d\log.txt" -Pattern 'playing=True' -Quiet)) { break } }
+$w = $A::RootElement.FindFirst($T::Children, (New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)))
+$btns = $w.FindAll($T::Descendants, (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)))
+$sb = $btns | Where-Object { $_.Current.Name -like 'Settings*' -or $_.Current.HelpText -like 'Settings*' -or $_.Current.AutomationId -like '*etting*' } | Select-Object -First 1
+if (-not $sb) { $sb = $btns | Where-Object { $_.Current.BoundingRectangle.Y -lt $w.Current.BoundingRectangle.Y + 90 -and $_.Current.AutomationId -notin 'Close','Minimize','Maximize' } | Sort-Object { -$_.Current.BoundingRectangle.X } | Select-Object -First 1 }
+$sb.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 3
+Show '5.1 track'
+Start-Sleep 24
+Show 'stereo track, dialog still open'
+Get-Content "$d\log.txt" | Select-String '^\[app\]' | ForEach-Object Line | Select-Object -Index 2,30
+"alive $(-not $p.HasExited)"; if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
