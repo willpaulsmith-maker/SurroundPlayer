@@ -51,7 +51,7 @@ Keys (in the player window, not while typing in the filter):
 | ] / [ | ] / [ (or N / P) | next / previous visualiser preset |
 | L | L | lock the current preset |
 | | A | next audio track (files with several) |
-| | Page Up / Page Down (or the chapter menu) | previous / next chapter |
+| | < / > or Page Up / Page Down (or the chapter menu) | previous / next chapter |
 | | S (or the CC button) | subtitles: off → each track → off |
 
 Full screen hides the toolbar and playlist. The transport controls float over the

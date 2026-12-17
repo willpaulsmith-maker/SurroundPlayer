@@ -64,7 +64,7 @@ docs; this file is the context for continuing development.
   `pc_player_chapter_count` / `pc_player_chapter`, read under `lock`. `pcdump` prints `chapter N start [title]`; regress "Chapters".
   App: `PlayerModel.Chapters.cs` (`Chapter`, fewer than two = none, cue tracks = none), `Track.Chapters/ChaptersOpen` drive the rows
   inside the playlist item's template (the `Playlist` collection itself is unchanged), setting `chaptersInPlaylist`. Page Up / Down
-  only act when the file has chapters, else they scroll the list. `--settings-snapshot` also renders the main window with a made-up
+  and < > (VK 188/190, 1.8.1: the user's compact Apple keyboard has no Page keys) only act when the file has chapters, else they scroll the list. `--settings-snapshot` also renders the main window with a made-up
   film (`ShowSampleChapters`) to chapters.png. The Mac app doesn't use any of it yet.
 
 - **Pre-gain (2026-12-15, 1.6.1):** `pc_player_set_pregain(p, db)` (-12..0, live): `pregain_apply` in engine.c on the

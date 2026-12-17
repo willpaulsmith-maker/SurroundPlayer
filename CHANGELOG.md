@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.1] — 2026-12-17
+
+### Added
+- **Windows:** the < and > keys (comma and full stop, no Shift needed) go to the previous / next chapter, for
+  compact keyboards without Page Up and Page Down, which still work too.
+
+The Mac app has no changes in this version.
+
 ## [1.8.0] — 2026-12-17
 
 ### Added

@@ -674,7 +674,7 @@ public sealed partial class MainWindow : Window
         ChapterButton.Visibility = Model.Chapters.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         string name = Model.CurrentChapter?.Title ?? "";
         ChapterLabel.Text = name;
-        ToolTipService.SetToolTip(ChapterButton, (name.Length > 0 ? $"Chapter: {name}" : "Chapters") + " (Page Up / Page Down)");
+        ToolTipService.SetToolTip(ChapterButton, (name.Length > 0 ? $"Chapter: {name}" : "Chapters") + " (< and >, or Page Up / Page Down)");
         FitRightControls();
     }
 
@@ -972,6 +972,8 @@ public sealed partial class MainWindow : Window
             case VirtualKey.Right: Model.Skip(10); break;
             case VirtualKey.Up when focused is not ListViewItem: Model.Skip(60); break;
             case VirtualKey.Down when focused is not ListViewItem: Model.Skip(-60); break;
+            case (VirtualKey)190 when Model.Chapters.Count > 0: Model.NextChapter(); break;       // . (>): keyboards without Page Up / Down
+            case (VirtualKey)188 when Model.Chapters.Count > 0: Model.PreviousChapter(); break;   // , (<)
             case VirtualKey.PageDown when Model.Chapters.Count > 0: Model.NextChapter(); break;   // else it scrolls the playlist
             case VirtualKey.PageUp when Model.Chapters.Count > 0: Model.PreviousChapter(); break;
             case VirtualKey.F: ToggleFullScreen(); break;
