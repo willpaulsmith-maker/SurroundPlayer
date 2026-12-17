@@ -54,7 +54,8 @@ See the [README](https://github.com/willpaulsmith-maker/SurroundPlayer/blob/main
 
 | File | Version | Size | SHA-256 |
 |---|---|---|---|
-| **[macOS/SurroundPlayer-1.8.1-universal.zip](macOS/SurroundPlayer-1.8.1-universal.zip)** (latest) | 1.8.1 | 18 MB | `9e01494f7c3ff51576dc44562f030adaa243e73b136719f1a5011a9623750a79` |
+| **[macOS/SurroundPlayer-1.9.0-universal.zip](macOS/SurroundPlayer-1.9.0-universal.zip)** (latest) | 1.9.0 | 18 MB | `054c90e8a99f224cf29e1e5357a1392d31704d4e0b70ac19bf9077b1ec9d4609` |
+| [macOS/SurroundPlayer-1.8.1-universal.zip](macOS/SurroundPlayer-1.8.1-universal.zip) | 1.8.1 | 18 MB | `9e01494f7c3ff51576dc44562f030adaa243e73b136719f1a5011a9623750a79` |
 | [macOS/SurroundPlayer-1.8.0-universal.zip](macOS/SurroundPlayer-1.8.0-universal.zip) | 1.8.0 | 18 MB | `c333d880f39b1bc2f9a8c36336e19a20abc9711e53f7f1543cf94dd3459d19f1` |
 | [macOS/SurroundPlayer-1.7.0-universal.zip](macOS/SurroundPlayer-1.7.0-universal.zip) | 1.7.0 | 18 MB | `563b652814c5073091beb9c92c643639ec638435cc96169ecae3104cbb5da9a9` |
 | [macOS/SurroundPlayer-1.6.0-universal.zip](macOS/SurroundPlayer-1.6.0-universal.zip) | 1.6.0 | 18 MB | `2a6d93fa3ba2fe96b55d0e2fb370073fa3b0be5a6c41b106c8796363552b8a2c` |
