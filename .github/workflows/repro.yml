@@ -1,0 +1,25 @@
+name: Repro
+on:
+  push:
+    branches: [follow-volume]
+jobs:
+  repro:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Virtual sound card
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o vb.zip https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
+          Expand-Archive vb.zip vb
+          $cat = Get-ChildItem vb -Filter *.sys | Select-Object -First 1
+          $c = (Get-AuthenticodeSignature $cat.FullName).SignerCertificate
+          if ($c) { [IO.File]::WriteAllBytes("$PWD\vb.cer", $c.Export('Cert')); Import-Certificate -FilePath vb.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null }
+          Start-Process .\vb\VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
+          Start-Service audiosrv -ErrorAction SilentlyContinue
+          Start-Sleep 5
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - name: Run
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File ci\repro.ps1
