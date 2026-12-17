@@ -38,6 +38,8 @@ if(CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     set(PC_WARN /W4 -Wno-unused-parameter -Wno-sign-compare)
 endif()
 
+add_compile_options(/Z7)
+add_link_options(/DEBUG)
 add_library(playercore_stub STATIC
     "${PC_DIR}/engine.c"
     "${PC_DIR}/pc_output.c"

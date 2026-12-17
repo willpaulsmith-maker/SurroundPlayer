@@ -308,7 +308,8 @@ static void add_marker(PCOut *o, int64_t pos, double pts) {
 
 int pc_out_write(PCOut *o, const uint8_t *data, int len, double pts, const _Atomic int *serial, int my_serial) {
     if (o->file) {
-        fwrite(data, 1, (size_t)len, o->file);
+        if (getenv("SP_DUMP")) pc_sleep_us((unsigned)(len * 1e6 / o->bps)); 
+        else fwrite(data, 1, (size_t)len, o->file);
         o->file_pts = pts + len / o->bps;
         return 0;
     }

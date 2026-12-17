@@ -636,6 +636,7 @@ public sealed partial class PlayerModel : Observable
         ReadVolumeNow(uid);
         IntPtr uidPtr = uid.Length > 0 ? Marshal.StringToCoTaskMemUTF8(uid) : IntPtr.Zero;
         cfg.device_uid = uidPtr;
+        if (Environment.GetEnvironmentVariable("SP_DUMP") is { Length: > 0 } dump) cfg.dump_path = Marshal.StringToCoTaskMemUTF8(dump);
         var err = new byte[512];
         int rc;
         DebugTrace.Log($"play: open {track.Name}");
