@@ -23,15 +23,6 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -ItemType Directory app | Out-Null
           Copy-Item (Get-ChildItem build\SurroundPlayer-*.exe)[0].FullName app\SurroundPlayer.exe
-      - name: Virtual sound card
-        shell: pwsh
-        run: |
-          curl.exe -sSL -o vb.zip https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
-          Expand-Archive vb.zip vb
-          $c = (Get-AuthenticodeSignature (Get-ChildItem vb -Filter *.sys | Select-Object -First 1).FullName).SignerCertificate
-          [IO.File]::WriteAllBytes("$PWD\vb.cer", $c.Export('Cert')); Import-Certificate -FilePath vb.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
-          Start-Process .\vb\VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
-          Start-Service audiosrv -ErrorAction SilentlyContinue
       - name: Run
         shell: powershell
         run: powershell -ExecutionPolicy Bypass -File ci\repro.ps1

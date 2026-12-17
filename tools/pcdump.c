@@ -158,6 +158,7 @@ int main(int argc, char **argv) {
     float pregain = 0, volume = 0, vocal = 0;
     int volume_hw = 0, vocal_toggle_ms = 0, vocal_on = 1;
     int64_t next_vocal = 0;
+    int vocal_seen = 0;   // bits: pc_player_vocal_state values seen
     int debug = 0, sub_track = -2;
     // stereo upmix: the apps' "Music" preset unless --upmix-set changes it
     PCUpmix up = { .enabled = 0, .include_video = 1, .surround_db = -3, .center = 0.5f, .width = 0.5f, .lfe_db = -6,
@@ -270,6 +271,7 @@ int main(int argc, char **argv) {
             toggles++;
             next_toggle = now + (int64_t)loud_toggle_ms * 1000000;
         }
+        if (pc_player_vocal_state(p) >= 0) vocal_seen |= 1 << pc_player_vocal_state(p);
         if (vocal_toggle_ms > 0 && pc_now_ns() >= next_vocal) {
             if (next_vocal) pc_player_set_vocal(p, (vocal_on = !vocal_on) ? vocal : 0);
             next_vocal = pc_now_ns() + (int64_t)vocal_toggle_ms * 1000000;
@@ -330,6 +332,8 @@ int main(int argc, char **argv) {
     pc_player_get_info(p, &info);
     printf("video: %s, frames: %d\n", info.video, frames);
     if (loud_toggle_ms > 0) printf("loudness toggles: %d\n", toggles);
+    if (vocal > 0) printf("vocal: %s\n", vocal_seen & 4 ? "voice in the middle of the fronts" : vocal_seen & 2 ? "voice in the centre" :
+                          vocal_seen & 1 ? "no voice" : "not running");
     pc_player_close(p);
     pc_player_destroy(p);
     return 0;

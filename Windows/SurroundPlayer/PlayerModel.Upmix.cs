@@ -27,6 +27,9 @@ public sealed partial class PlayerModel
     /// Upmix only acts when the output is surround (Dolby Digital, DTS or multichannel PCM).
     public bool UpmixAvailable => MultichannelPcm || Ac3Enabled;
 
+    /// The open track has more than two channels: upmix (stereo to 5.1) has nothing to do, so its controls are disabled.
+    public bool UpmixBlocked => _isOpen && Native.pc_player_source_channels(_player) > 2;
+
     public UpmixMode UpmixMode
     {
         get => (UpmixMode)Math.Clamp(_settings.upmixMode, 0, 4);
@@ -85,9 +88,14 @@ public sealed partial class PlayerModel
             bool passes = OutputMode == Native.PC_MODE_PASSTHROUGH
                 || (Ac3Passthrough && (SourceAudio.StartsWith("ac3 ", StringComparison.OrdinalIgnoreCase) || SourceAudio.StartsWith("dts", StringComparison.OrdinalIgnoreCase)));
             if (passes && _isOpen && Current != null) Play(Current, Position, !IsPlaying, CurrentAudioTrack);
+            Raise(nameof(VocalActive));
         }
     }
-    public double VocalAmountPct { get => _settings.vocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetLoud(() => _settings.vocalAmountPct = v, _settings.vocalAmountPct != v); } }
+    /// pc_player_vocal_state: -1 not running, 0 no voice right now, 1 voice in the centre channel, 2 in the front pair.
+    public int VocalState => _isOpen ? Native.pc_player_vocal_state(_player) : -1;
+    /// Decoded sound with the effect on: the output badge says so.
+    public bool VocalActive => Vocal && _settings.vocalAmountPct > 0 && _isOpen && OutputMode >= 0 && OutputMode != Native.PC_MODE_PASSTHROUGH;
+    public double VocalAmountPct { get => _settings.vocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetLoud(() => _settings.vocalAmountPct = v, _settings.vocalAmountPct != v); Raise(nameof(VocalActive)); } }
 
     // Follow Windows volume (1.7.0): LoudListenDb is the level at full volume and the output's Windows volume moves it.
     // Where Windows' volume doesn't reach (AC3/DTS, exclusive PCM) the engine turns the sound down to match.
@@ -232,6 +240,7 @@ public sealed partial class PlayerModel
     /// U key: upmix on (the last mode used) or off.
     public void ToggleUpmix()
     {
+        if (UpmixBlocked) return;
         if (UpmixMode != UpmixMode.Off)
         {
             _settings.upmixLastMode = (int)UpmixMode;

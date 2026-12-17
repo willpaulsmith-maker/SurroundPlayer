@@ -288,6 +288,7 @@ struct PCPlayer {
     float pre_now;          // audio thread: the linear pre-gain reached
     PCVocal *vocal;         // vocal enhancement (audio thread); not in passthrough
     _Atomic int voc_pm;     // its amount in 1/1000 (0 = off), pc_player_set_vocal
+    _Atomic int voc_where;  // pc_vocal_where after the last chunk, for pc_player_vocal_state
     _Atomic int vol_mdb;    // the followed volume in milli-dB (<= -96000 = silent), pc_player_set_volume
     _Atomic int vol_pcm_hw; // the device applies its volume to exclusive PCM by itself
     float vol_now;          // audio thread: the linear volume reached (NAN: start at the target)
@@ -774,9 +775,7 @@ static void pregain_apply(PCPlayer *p, uint8_t **d, int n, enum AVSampleFormat f
 }
 
 // Vocal enhancement on the same samples, after the pre-gain (which gives it headroom) and before the upmix.
-static void vocal_apply(PCPlayer *p, uint8_t **d, int n) {
-    if (!p->vocal) return;
-    double amount = atomic_load(&p->voc_pm) / 1000.0;
+static void vocal_run(PCPlayer *p, uint8_t **d, int n, double amount) {
     if (p->upmixing) {
         pc_vocal_process(p->vocal, (void **)d, n, 2, PC_VOCAL_FLTP, AV_CH_LAYOUT_STEREO, amount);
         return;
@@ -785,6 +784,12 @@ static void vocal_apply(PCPlayer *p, uint8_t **d, int n) {
           : p->out_fmt == AV_SAMPLE_FMT_S32 ? PC_VOCAL_S32 : -1;
     uint64_t mask = p->out_layout.order == AV_CHANNEL_ORDER_NATIVE ? p->out_layout.u.mask : 0;
     if (f >= 0) pc_vocal_process(p->vocal, (void **)d, n, p->out_layout.nb_channels, f, mask, amount);
+}
+
+static void vocal_apply(PCPlayer *p, uint8_t **d, int n) {
+    if (!p->vocal) return;
+    vocal_run(p, d, n, atomic_load(&p->voc_pm) / 1000.0);
+    atomic_store(&p->voc_where, pc_vocal_where(p->vocal));
 }
 
 // The followed volume on finished audio (after loudness and Vinyl, before the encoder), only where the operating
@@ -1837,6 +1842,7 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
     if (!p->um_frame && mode != PC_MODE_PASSTHROUGH) p->um_frame = av_frame_alloc();   // upmix output
     pc_loud_free(&p->loud);
     pc_vocal_free(&p->vocal);
+    atomic_store(&p->voc_where, PC_VOCAL_NONE);
     if (mode != PC_MODE_PASSTHROUGH) {   // loudness: decoded audio only (a bitstream passes untouched)
         p->vol_now = NAN;                // start at the followed volume
         p->loud = pc_loud_create(p->out_rate);
@@ -2165,6 +2171,11 @@ void pc_player_set_vocal(PCPlayer *p, float percent) {
     if (!(percent > 0)) percent = 0;
     if (percent > 100) percent = 100;
     atomic_store(&p->voc_pm, (int)lrintf(percent * 10.0f));
+}
+
+int pc_player_vocal_state(PCPlayer *p) {
+    if (!p || !p->is_open || p->mode == PC_MODE_PASSTHROUGH || atomic_load(&p->voc_pm) == 0) return -1;
+    return atomic_load(&p->voc_where);
 }
 
 void pc_player_set_volume(PCPlayer *p, float db, int pcm_hw) {

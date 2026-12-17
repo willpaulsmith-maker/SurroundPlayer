@@ -814,7 +814,7 @@ public sealed partial class PlayerModel : Observable
                     $"[app] items={Playlist.Count} {Title} pos={Position:F2}/{Duration:F1} playing={IsPlaying} mode={OutputMode} " +
                     $"| {OutputDescription} | video: {VideoDescription} presented={Renderer?.FramesPresented ?? 0} " +
                     $"| {(ShowsVisualizer ? VisDebug?.Invoke() : "vis off")} " +
-                    $"| err={ErrorMessage}\n");
+                    $"| vocal={Vocal}/{VocalAmountPct} state={VocalState} blocked={UpmixBlocked} err={ErrorMessage}\n");
             }
             catch { }
         }

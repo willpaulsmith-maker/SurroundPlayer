@@ -155,6 +155,11 @@ public sealed partial class PlayerModel
     internal void StartMonkey()
     {
         if (Environment.GetEnvironmentVariable("SP_MONKEY") is not { Length: > 0 } what) return;
+        if (what == "vocalon")   // off at the start, switched on while playing
+        {
+            _monkey = _ui.CreateTimer(); _monkey.Interval = TimeSpan.FromSeconds(4); _monkey.IsRepeating = false;
+            _monkey.Tick += (_, _) => { Vocal = true; VocalAmountPct = 100; }; _monkey.Start(); return;
+        }
         var r = new Random(5); int n = 0;
         _monkey = _ui.CreateTimer(); _monkey.Interval = TimeSpan.FromMilliseconds(what == "fast" ? 120 : 700);
         _monkey.Tick += (_, _) =>
