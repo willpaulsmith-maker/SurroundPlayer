@@ -150,4 +150,33 @@ public sealed partial class PlayerModel
         var starts = new double[] { 0, 412, 1180, 2035, 3120, 4260, 5010 };
         SetChapters(film, names.Select((n, i) => new Chapter(film, starts[i], n)).ToList());
     }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _monkey;
+    internal void StartMonkey()
+    {
+        if (Environment.GetEnvironmentVariable("SP_MONKEY") is not { Length: > 0 } what) return;
+        var r = new Random(5); int n = 0;
+        _monkey = _ui.CreateTimer(); _monkey.Interval = TimeSpan.FromMilliseconds(what == "fast" ? 120 : 700);
+        _monkey.Tick += (_, _) =>
+        {
+            int k = what == "upmix" ? 0 : r.Next(13); n++;
+            DebugTrace.Log($"monkey {n}: {k} pos={Position:0.0} mode={OutputMode} {ErrorMessage}");
+            switch (k)
+            {
+                case 0: case 1: ToggleUpmix(); break;
+                case 2: case 3: Vocal = !Vocal; break;
+                case 4: VocalAmountPct = r.Next(101); break;
+                case 5: Ac3Passthrough = !Ac3Passthrough; break;
+                case 6: MultichannelPcm = !MultichannelPcm; break;
+                case 7: BitstreamCodec = 1 - BitstreamCodec; break;
+                case 8: Seek(r.NextDouble() * 60); break;
+                case 9: UpmixIncludeVideo = !UpmixIncludeVideo; break;
+                case 10: LoudEnabled = !LoudEnabled; break;
+                case 11: Vinyl = !Vinyl; break;
+                case 12: TogglePlay(); if (!IsPlaying) TogglePlay(); break;
+            }
+            DebugTrace.Log($"monkey {n}: done");
+        };
+        _monkey.Start();
+    }
 }

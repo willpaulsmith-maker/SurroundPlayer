@@ -59,5 +59,7 @@ public partial class App : Application
         var files = argv.Where(a => !a.StartsWith("--")).ToArray();
         _window = new MainWindow(files);
         _window.Activate();
+        _window.Model.StartMonkey();
+        UnhandledException += (_, e) => DebugTrace.Log("UNHANDLED " + e.Exception);
     }
 }
