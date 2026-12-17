@@ -22,7 +22,7 @@ if ($App) {
         $why = if (Test-Path "$tmp\shots\error.txt") { Get-Content "$tmp\shots\error.txt" -Raw } else { "exit code $($p.ExitCode)" }
         Write-Warning "settings snapshot failed, keeping the old screenshots: $why"
     } else {
-        foreach ($n in "settings-device", "settings-surround", "settings-upmix", "settings-loudness", "settings-sync", "chapters") {
+        foreach ($n in "settings-device", "settings-surround", "settings-upmix", "settings-vocals", "settings-loudness", "settings-sync", "chapters") {
             if (Test-Path "$tmp\shots\$n.png") { Copy-Item "$tmp\shots\$n.png" (Join-Path $img "$n.png") -Force; "screenshot: $n" }
         }
     }

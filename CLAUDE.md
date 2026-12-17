@@ -59,6 +59,12 @@ docs; this file is the context for continuing development.
   [--volume-hw]`; regress "Follow volume". **Not heard on a real device yet.** "gapless pcm" joins only ~75% of the time here
   (FFmpeg 7, old code too).
 
+- **Vocal enhancement (2026-12-17, 1.9.0, Windows app; engine portable):** `pc_vocal.c/.h` (no FFmpeg types), `pc_player_set_vocal(p, %)`,
+  `vocal_apply` right after each `pregain_apply` (so before the upmix and loudness). Two bells (1.1 kHz, 3 kHz; +9 dB at 3 kHz at 100%) on the
+  front centre if the layout has one, else on (L+R)/2 added to both, scaled by how much of the 250 Hz-5 kHz energy is common to both
+  sides (hard-panned sound isn't smeared). Own linked limiter at -1 dBFS. 0% = bit-exact. App: `Vocal`, `VocalAmountPct`, keys
+  `vocalEnabled`, `vocalAmountPct`; Settings ▸ Vocals. `pcdump --vocal PCT`; regress "Vocal enhancement". Not heard by ear yet.
+
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);
   `pc_player_chapter_count` / `pc_player_chapter`, read under `lock`. `pcdump` prints `chapter N start [title]`; regress "Chapters".

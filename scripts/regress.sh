@@ -518,6 +518,43 @@ for c in ac3 dts; do
 done
 run "$W/ac3.mkv" "$W/vop.spdif" --no-upmix --volume -20 && check_passthrough "volume: ac3 passthrough untouched" "$W/vop.spdif" "$W/ac3.mkv" ac3
 
+echo "Vocal enhancement"
+VT=""; for f in 60 1000 3000 12000; do VT="$VT${VT:+ }$f"; done
+vsum() { echo "0.04*sin(2*PI*60*t)+0.04*sin(2*PI*1000*t)+0.04*sin(2*PI*3000*t)+0.04*sin(2*PI*12000*t)"; }
+ff -f lavfi -i "aevalsrc=$(vsum)|$(vsum):s=48000:d=5" -t 5 -c:a flac "$W/ve_mid.flac"
+ff -f lavfi -i "aevalsrc=$(vsum)|0:s=48000:d=5" -t 5 -c:a flac "$W/ve_left.flac"
+ff -f lavfi -i "aevalsrc=$(vsum)|-1*($(vsum)):s=48000:d=5" -t 5 -c:a flac "$W/ve_side.flac"
+ff -f lavfi -i "aevalsrc=$(vsum)|$(vsum)|$(vsum)|0.04*sin(2*PI*60*t)|$(vsum)|$(vsum):s=48000:d=5:c=5.1(side)" -t 5 -c:a flac "$W/ve_51.flac"
+ff -f lavfi -i "aevalsrc=0.9*sin(2*PI*3000*t)|0.9*sin(2*PI*3000*t):s=48000:d=5" -t 5 -c:a flac "$W/ve_loud.flac"
+vl() { "$PY" -I "$W/lev.py" "$1" $2 $3 $VT; }
+VP="--pcm --no-upmix"
+run "$W/ve_mid.flac" "$W/ve0.raw" $VP && run "$W/ve_mid.flac" "$W/veo.raw" $VP --vocal 0 && { cmp -s "$W/ve0.raw" "$W/veo.raw" && pass "vocal 0%: bit-identical" || fail "vocal 0% changed the sound"; }
+run "$W/ve_mid.flac" "$W/ve1.raw" $VP --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.2 5,8 7.5,10 0,2.5
+run "$W/ve_mid.flac" "$W/ve5.raw" $VP --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,0.6 2.5,4 3.7,5.1 0,1.3
+run "$W/ve_side.flac" "$W/vs0.raw" $VP && run "$W/ve_side.flac" "$W/vs1.raw" $VP --vocal 100 && within "vocal 100%, out of phase: untouched" "$(vl "$W/vs0.raw" 2 0)" "$(vl "$W/vs1.raw" 2 0)" -0.05,0.05 -0.05,0.05 -0.05,0.05 -0.05,0.05
+run "$W/ve_left.flac" "$W/vle.raw" $VP --vocal 100 && run "$W/ve_left.flac" "$W/vl0.raw" $VP && {
+    within "vocal 100%, all on the left: stays as it is" "$(vl "$W/vl0.raw" 2 0)" "$(vl "$W/vle.raw" 2 0)" -0.1,0.1 -0.1,0.1 -0.1,0.1 -0.1,0.1
+    r=$(vl "$W/vle.raw" 2 1); "$PY" -I -c "import sys; sys.exit(max(map(float, sys.argv[1].split())) > -90)" "$r" && pass "vocal: nothing smeared to the right" || fail "vocal: left leaks to the right: $r"
+}
+for m in --mc-pcm "--dts --no-passthrough" "--no-passthrough"; do
+    run "$W/ve_51.flac" "$W/v60.raw" $m --no-upmix && run "$W/ve_51.flac" "$W/v61.raw" $m --no-upmix --vocal 100 && {
+        if [ "$m" != --mc-pcm ]; then for i in 0 1; do ff -f spdif -i "$W/v6$i.raw" -ac 6 -f f32le "$W/v6x.raw"; mv "$W/v6x.raw" "$W/v6$i.raw"; done; fi
+        within "vocal 100%, 5.1 $m: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.2 5,8 7.5,10 -0.2,2.5
+        within "vocal 100%, 5.1 $m: front left" "$(vl "$W/v60.raw" 6 0)" "$(vl "$W/v61.raw" 6 0)" -0.3,0.3 -0.3,0.3 -0.3,0.3 -0.3,0.3
+    }
+done
+run "$W/ve_loud.flac" "$W/vel.raw" $VP --vocal 100 && {
+    r=$("$PY" -I -c "
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); print('%.4f' % max(map(abs, a)))" "$W/vel.raw")
+    "$PY" -I -c "import sys; sys.exit(not 0.85 < float(sys.argv[1]) < 0.8925)" "$r" && pass "vocal 100% on a loud voice: limited, peak $r" || fail "vocal limiter: peak $r"
+}
+run "$W/ve_mid.flac" "$W/vu0.raw" --mc-pcm --upmix && run "$W/ve_mid.flac" "$W/vu1.raw" --mc-pcm --upmix --vocal 100 && {
+    for c in 0 2; do within "vocal 100%, stereo upmixed to 5.1: channel $c" "$(vl "$W/vu0.raw" 6 $c)" "$(vl "$W/vu1.raw" 6 $c)" -0.3,1.2 5,8 7.5,10 -0.3,2.5; done
+}
+run "$W/ac3.mkv" "$W/vep.spdif" --no-upmix --vocal 100 && check_passthrough "vocal: ac3 passthrough untouched" "$W/vep.spdif" "$W/ac3.mkv" ac3
+
 echo "Chapters (MP4, M4A audiobook style, MKV, and swapped at a gapless join)"
 cat > "$W/chap.txt" <<'EOF'
 ;FFMETADATA1

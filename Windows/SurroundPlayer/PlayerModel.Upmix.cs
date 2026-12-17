@@ -72,6 +72,10 @@ public sealed partial class PlayerModel
     // pre-gain (headroom, 1.6.1): decoded audio turned down before everything; independent of the loudness switch
     public double PreGainDb { get => _settings.preGainDb; set { var v = Math.Clamp((int)Math.Round(value), -12, 0); SetLoud(() => _settings.preGainDb = v, _settings.preGainDb != v); } }
 
+    // vocal enhancement (1.9.0): after the pre-gain, before the upmix; independent of the loudness switch
+    public bool Vocal { get => _settings.vocalEnabled; set => SetLoud(() => _settings.vocalEnabled = value, _settings.vocalEnabled != value); }
+    public double VocalAmountPct { get => _settings.vocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetLoud(() => _settings.vocalAmountPct = v, _settings.vocalAmountPct != v); } }
+
     // Follow Windows volume (1.7.0): LoudListenDb is the level at full volume and the output's Windows volume moves it.
     // Where Windows' volume doesn't reach (AC3/DTS, exclusive PCM) the engine turns the sound down to match.
     public bool LoudFollowVolume
@@ -164,6 +168,7 @@ public sealed partial class PlayerModel
         var l = LoudnessEngine;
         Native.pc_player_set_loudness(_player, ref l);
         Native.pc_player_set_pregain(_player, Math.Clamp(_settings.preGainDb, -12, 0));
+        Native.pc_player_set_vocal(_player, _settings.vocalEnabled ? Math.Clamp(_settings.vocalAmountPct, 0, 100) : 0);
         bool follow = _settings.loudFollowVolume;
         Native.pc_player_set_volume(_player, !follow ? 0 : _volume.Muted ? -96 : _volume.Db, follow && _volume.Hardware ? 1 : 0);
     }

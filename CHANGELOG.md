@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.9.0] — 2026-12-17
+
+### Added
+- **Windows: Vocal enhancement** (Settings ▸ Vocals, off by default) with an amount slider, 0 to 100%. It brings
+  voices forward by up to about 9 dB: the centre channel in 5.1 and 7.1, and what is in the middle of the mix in
+  stereo, also when it's upmixed. Sounds at the sides and the other channels aren't changed, and a limiter keeps the
+  boost from clipping. It works live, adds no delay, and leaves passthrough untouched.
+
+The Mac app has no changes in this version.
+
 ## [1.8.1] — 2026-12-17
 
 ### Added

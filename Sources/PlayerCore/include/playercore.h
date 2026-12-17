@@ -235,6 +235,10 @@ PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
 // Pre-gain (headroom), -12..0 dB: decoded audio turned down before everything (the upmix, loudness, Vinyl, the
 // encoder), so their boosts have room and the limiters rarely act. Live, ramped; 0 = bit-exact; passthrough untouched.
 PC_API void pc_player_set_pregain(PCPlayer *p, float db);
+// Vocal enhancement, 0 (off, bit-exact) to 100 %: lifts voices by up to about 9 dB, in the centre channel when there
+// is one, else in what left and right have in common. After the pre-gain, before the upmix; passthrough is untouched.
+// Live, ramped, no latency; a limiter keeps the peaks under -1 dBFS. (pc_vocal.c)
+PC_API void pc_player_set_vocal(PCPlayer *p, float percent);
 // The system volume the app follows (dB, 0 = full, <= -96 = silent). Applied last, and only where the system's own
 // volume doesn't act: AC3/DTS made by the player and exclusive PCM (not if pcm_hw: the device's own hardware volume
 // does it). Shared PCM and passthrough are never touched. Live, ramped; 0 (the default) = bit-exact. A change is

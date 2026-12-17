@@ -258,6 +258,7 @@ public sealed class SettingsDialog : ContentDialog
     private readonly CheckBox _loudExtrap = new() { Content = "Extrapolate beyond the standard's 20-90 phon range" };
     private readonly CheckBox _loudKeep = new() { Content = "Keep level (limit peaks instead of lowering the volume)" };
     private readonly ComboBox _loudTreble = new() { Header = "Above 12.5 kHz", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly CheckBox _vocalOn = new() { Content = "Vocal enhancement" };
     private readonly CheckBox _vinylOn = new() { Content = "Vinyl feel" };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
     private LoudnessCurve? _curve;   // redrawn directly after every loudness change
@@ -285,6 +286,22 @@ public sealed class SettingsDialog : ContentDialog
 
     private void BuildTone(StackPanel panel)
     {
+        // vocal enhancement (1.9.0): before the upmix and the loudness filter
+        panel.Children.Add(Section("Vocals"));
+        var voc = new StackPanel { Spacing = 10 };
+        AddLoudSlider("Amount", 0, 100, 5, () => _m.VocalAmountPct, v => _m.VocalAmountPct = v, v => v == 0 ? "off" : $"{v:0} %");
+        var vocRow = _loud.Children[^1];   // AddLoudSlider adds to _loud: move it here
+        _loud.Children.RemoveAt(_loud.Children.Count - 1);
+        voc.Children.Add(_vocalOn);
+        voc.Children.Add(vocRow);
+        _vocalOn.Click += (_, _) => { if (!_loading) _m.Vocal = _vocalOn.IsChecked == true; };
+        voc.Children.Add(Note(
+            "Brings voices forward, by up to about 9 dB where speech is clearest. In 5.1 and 7.1 it lifts the centre channel, where films " +
+            "put the dialogue; in stereo it lifts what is in the middle of the mix, so instruments at the sides stay as they are but " +
+            "others in the middle (a snare, a solo) come up too. If loud passages sound squeezed, lower Pre-gain under Loudness. " +
+            "Tracks passed through untouched as Dolby Digital or DTS can't be changed; turn pass-through off above to include them."));
+        panel.Children.Add(voc);
+
         panel.Children.Add(Section("Loudness"));
         _loud.Children.Add(_loudOn);
         _loud.Children.Add(_loudFollow);
@@ -370,6 +387,7 @@ public sealed class SettingsDialog : ContentDialog
         _loudKeep.IsChecked = _m.LoudKeepLevel;
         _loudTreble.SelectedIndex = _m.LoudTrebleMode;
         _vinylOn.IsChecked = _m.Vinyl;
+        _vocalOn.IsChecked = _m.Vocal;
         foreach (var (slider, label, get, format) in _loudSliders)
         {
             slider.Value = get();

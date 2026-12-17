@@ -70,6 +70,7 @@ picture, and they and the cursor fade out after 3 s without mouse movement.
 | Open Recent (last 10 files, folders, cue sheets) | ✓ | ✓ |
 | Playlist restored at launch; save/open `.m3u8` playlists | — | ✓ |
 | Gapless playback between album tracks | — (engine ready) | ✓ |
+| Vocal enhancement (amount slider) | — (engine ready) | ✓ |
 | Chapters (MP4, M4A, MKV…: menu, seek bar marks, playlist rows) | — (engine ready) | ✓ |
 | Subtitles (embedded text and bitmap tracks, `.srt`/`.ass`/`.vtt` files) | — (engine ready) | ✓ |
 | Visualiser | ✓ | ✓ |

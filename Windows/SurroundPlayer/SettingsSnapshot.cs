@@ -39,6 +39,7 @@ internal static class SettingsSnapshot
         model.LoudEnabled = true;    // scratch settings: show the graph as it runs
         model.LoudListenDb = 50;
         model.LoudFollowVolume = true;
+        model.Vocal = true;
         model.Vinyl = true;          // its tone and caption on the graph too
         var dlg = new SettingsDialog(model, host.XamlRoot);
         var scroll = (ScrollViewer)dlg.Content;
@@ -61,6 +62,7 @@ internal static class SettingsSnapshot
             ("settings-device", new[] { "Audio Device" }),
             ("settings-surround", new[] { "Surround" }),
             ("settings-upmix", new[] { "Stereo Upmix" }),
+            ("settings-vocals", new[] { "Vocals" }),
             ("settings-loudness", new[] { "Loudness" }),
             ("settings-sync", new[] { "Visualiser", "Album Art", "Sync" }),
         };

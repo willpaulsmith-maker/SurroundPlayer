@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.8.1</div>
+    <div class="kicker">User Manual · Version 1.9.0</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -492,6 +492,15 @@
       <i>Rear high-cut</i> (soften the rears so they sound like the room rather than extra speakers).</li>
   </ul>
 
+  <h3>Vocals <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.9, Windows)</span></h3>
+  <p><b>Vocal enhancement</b> brings voices forward, and <b>Amount</b> sets how much: up to about 9&nbsp;dB at 100%, where speech is
+    clearest. In 5.1 and 7.1 it lifts the centre channel, where films put the dialogue. In stereo, also when it's upmixed, it lifts
+    what is in the middle of the mix; instruments at the sides stay as they are, but others in the middle (a snare, a solo) come up
+    too. If loud passages sound squeezed, lower <b>Pre-gain</b> under Loudness. Tracks passed through as Dolby Digital or DTS can't
+    be changed; turn passthrough off to include them.</p>
+  <figure class="half"><img src="images/settings-vocals.png" alt="Settings: vocals">
+    <figcaption>Figure 10 — Settings ▸ Vocals.</figcaption></figure>
+
   <h3>Loudness <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.5; replaces the bass and treble boost)</span></h3>
   <p>At low volume the ear loses bass first, and treble to a lesser extent (the ISO&nbsp;226 equal-loudness contours, the modern
     Fletcher-Munson curves). Switch <b>Loudness compensation</b> on, set <b>Listening level</b> to roughly how loud it is at your
@@ -524,14 +533,14 @@
     <b>Wow &amp; flutter</b> a slow pitch wobble (about 2&nbsp;ms of delay while on). Its tone shows on the Loudness graph
     as a dashed orange line. Like loudness, it can't change tracks passed through as Dolby Digital or DTS.</p>
   <figure class="half"><img src="images/settings-loudness.png" alt="Settings: loudness, with the graph of the filter">
-    <figcaption>Figure 10 — Settings ▸ Loudness, switched on, with the graph of what the filter does.</figcaption></figure>
+    <figcaption>Figure 11 — Settings ▸ Loudness, switched on, with the graph of what the filter does.</figcaption></figure>
   <figure><img src="images/loudness-curves.png" alt="Loudness correction curves" style="width:150mm">
-    <figcaption>Figure 11 — The correction the filter is fitted to, for five listening levels with the reference at
+    <figcaption>Figure 12 — The correction the filter is fitted to, for five listening levels with the reference at
       83&nbsp;dB (strength 100%, max boost/cut 15&nbsp;dB, which is why the quietest curves meet at +15&nbsp;dB).</figcaption></figure>
 
   <h3>Visualiser, Album Art and Sync</h3>
   <figure class="half"><img src="images/settings-sync.png" alt="Settings: visualiser, album art and sync">
-    <figcaption>Figure 12 — Visualiser switch, album art size, audio latency, the version number and the link to this manual.</figcaption></figure>
+    <figcaption>Figure 13 — Visualiser switch, album art size, audio latency, the version number and the link to this manual.</figcaption></figure>
   <ul>
     <li><b>Show visualiser for music</b>: the same as <kbd>V</kbd>; see chapter 8.</li>
     <li><b>Album art size</b> (1× to 4×, in quarter steps): how big the album cover is on the stage when there's no video
@@ -549,7 +558,7 @@
     the sound actually leaving the speakers, so it stays in time even while a Dolby Digital bitstream is playing.</p>
   <figure>
     <img src="images/visualiser.png" alt="The visualiser">
-    <figcaption>Figure 13 — The visualiser playing a stereo album that is upmixed to Dolby Digital 5.1.</figcaption>
+    <figcaption>Figure 14 — The visualiser playing a stereo album that is upmixed to Dolby Digital 5.1.</figcaption>
   </figure>
   <ul>
     <li><kbd>V</kbd> (or the visualiser button in the toolbar) turns it on and off. It is off at first; the setting is remembered.</li>
