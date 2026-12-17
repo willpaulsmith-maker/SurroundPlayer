@@ -625,7 +625,7 @@ public sealed partial class PlayerModel : Observable
             multichannel_pcm = MultichannelPcm ? 1 : 0,
             dts_bitrate_kbps = DtsBitrate,
             ac3_bitrate_kbps = Ac3Bitrate,
-            passthrough = Ac3Passthrough ? 1 : 0,
+            passthrough = Ac3Passthrough && !Vocal ? 1 : 0,   // vocal enhancement needs the sound decoded
             stereo_bitstream = StereoAsAC3 ? 1 : 0,
             audio_track = audioTrack,
             start_position = track.Start + Math.Max(0, start),   // cue tracks: offset into the file

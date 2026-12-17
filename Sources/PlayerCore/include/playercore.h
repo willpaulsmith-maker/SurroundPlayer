@@ -236,7 +236,7 @@ PC_API void pc_player_set_loudness(PCPlayer *p, const PCLoudness *l);
 // encoder), so their boosts have room and the limiters rarely act. Live, ramped; 0 = bit-exact; passthrough untouched.
 PC_API void pc_player_set_pregain(PCPlayer *p, float db);
 // Vocal enhancement, 0 (off, bit-exact) to 100 %: lifts voices by up to about 9 dB, in the centre channel when there
-// is one, else in what left and right have in common. After the pre-gain, before the upmix; passthrough is untouched.
+// is one, else in what left and right have in common, and turns the rest down by up to 8 dB in the same range. After the pre-gain, before the upmix; passthrough is untouched.
 // Live, ramped, no latency; a limiter keeps the peaks under -1 dBFS. (pc_vocal.c)
 PC_API void pc_player_set_vocal(PCPlayer *p, float percent);
 // The system volume the app follows (dB, 0 = full, <= -96 = silent). Applied last, and only where the system's own
@@ -269,6 +269,8 @@ PC_API int pc_vinyl_curve(const PCLoudness *l, int rate, int n, double *freq_hz,
 PC_API void pc_player_set_next(PCPlayer *p, const char *path);
 PC_API int pc_player_next_pending(PCPlayer *p);
 // 1 while the open file is being upmixed (the output description also says so).
+// Channels of the playing audio track (the upmix only applies to 1 and 2); 0 without one.
+PC_API int pc_player_source_channels(PCPlayer *p);
 PC_API int pc_player_upmix_active(PCPlayer *p);
 
 // Embedded cover art (JPEG/PNG bytes), valid until close. NULL if none.

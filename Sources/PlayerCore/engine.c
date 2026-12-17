@@ -311,6 +311,7 @@ struct PCPlayer {
     int n_chap, n_pend_chap;
     AVFormatContext *old_fmt;        // the previous file's context, closed at the next switch/close
     int mc_req_ch, mc_req_rate;      // exclusive PCM request this file made (gapless must match)
+    int src_ch;             // channels of the playing audio track
     int plan_mode, plan_up, plan_ch; // the route this file asked for (before any device fallback)
     uint32_t mc_req_mask;
 
@@ -1660,6 +1661,7 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
     AVCodecParameters *par = st->codecpar;
     const PCConfig *cfg = &p->cfg;
     int src_ch = par->ch_layout.nb_channels;
+    p->src_ch = src_ch;
     int dts = cfg->bitstream_codec == PC_CODEC_DTS;
     int64_t ac3_rate = (int64_t)(cfg->ac3_bitrate_kbps > 0 ? FFMIN(cfg->ac3_bitrate_kbps, 640) : 640) * 1000;
     // DTS nominal 1536/768 kb/s are really 1509.75/754.5 kb/s; both fit a 2048-byte burst
@@ -2228,6 +2230,8 @@ void pc_player_audio_track_name(PCPlayer *p, int index, char *buf, int len) {
     snprintf(buf, len, "%d: %s%s%s%s%s", index + 1, lang ? lang : "", lang ? " - " : "", desc,
              title ? " - " : "", title ? title : "");
 }
+
+int pc_player_source_channels(PCPlayer *p) { return p->is_open && p->astream >= 0 ? p->src_ch : 0; }
 
 int pc_player_chapter_count(PCPlayer *p) {
     pc_mutex_lock(&p->lock);

@@ -31,8 +31,8 @@ docs; this file is the context for continuing development.
   (ProgID `SurroundPlayer.Media` in `.<ext>\OpenWithProgids` + `Applications\SurroundPlayer.exe`), refuses to
   overwrite/remove a running exe (FileOpen test), never touches `%LOCALAPPDATA%\SurroundPlayer`. windows.yml builds it
   (makensis, choco fallback), installs /S, checks, uninstalls /S and checks on the runner; publishes it beside the
-  portable exe. Selectors for the portable exe exclude `*Setup*`. The app is **not single-instance**: "Open with" while
-  it runs starts a second copy.
+  portable exe. Selectors for the portable exe exclude `*Setup*`. Single-instance since 1.9.1 (`SingleInstance.cs`:
+  mutex + named pipe per data folder; a later start hands its files to the running copy and exits).
 - **macOS CI (2026-11-30):** `.github/workflows/macos.yml` (macos-15) builds FFmpeg for both archs (cached) and the
   universal app (`build_app.sh`), runs check_portable + regress.sh (ALL PASSED there, upmix latency included: its
   failure here was the Linux FFmpeg 6.1) and publishes the universal zip to releases/macOS on the publish tag.
@@ -59,11 +59,16 @@ docs; this file is the context for continuing development.
   [--volume-hw]`; regress "Follow volume". **Not heard on a real device yet.** "gapless pcm" joins only ~75% of the time here
   (FFmpeg 7, old code too).
 
-- **Vocal enhancement (2026-12-17, 1.9.0, Windows app; engine portable):** `pc_vocal.c/.h` (no FFmpeg types), `pc_player_set_vocal(p, %)`,
-  `vocal_apply` right after each `pregain_apply` (so before the upmix and loudness). Two bells (1.1 kHz, 3 kHz; +9 dB at 3 kHz at 100%) on the
-  front centre if the layout has one, else on (L+R)/2 added to both, scaled by how much of the 250 Hz-5 kHz energy is common to both
-  sides (hard-panned sound isn't smeared). Own linked limiter at -1 dBFS. 0% = bit-exact. App: `Vocal`, `VocalAmountPct`, keys
-  `vocalEnabled`, `vocalAmountPct`; Settings ▸ Vocals. `pcdump --vocal PCT`; regress "Vocal enhancement". Not heard by ear yet.
+- **Vocal enhancement (2026-12-17, 1.9.0, redone in 1.9.1; Windows app; engine portable):** `pc_vocal.c/.h` (no FFmpeg types, identical in
+  Surround Bridge), `pc_player_set_vocal(p, %)`, `vocal_apply` right after each `pregain_apply` (so before the upmix and loudness).
+  1.9.0 only lifted, and the user heard nothing: on loud masters the limiter took the lift back, and their films passed through as AC3.
+  Now lift (bells 1.1 / 3 kHz, +9 dB at 3 kHz at 100%) **plus duck**: everything else up to -8 dB around 1.5 kHz while there is a voice.
+  Voice = front centre if the layout has one, else (L+R)/2 (side ducked), steered so one-sided sound isn't touched. 0% = bit-exact.
+  App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`; Settings ▸ Vocals. **While on, `passthrough` is 0**
+  (`PlayerModel.Play`), and toggling it reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress
+  "Vocal enhancement". Not heard by ear yet.
+- **Upmix on/off with a multichannel track (1.9.1)** doesn't reopen it any more (`pc_player_source_channels` > 2): nothing changes there.
+  The user reported a 1.9.0 crash around this.
 
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);
