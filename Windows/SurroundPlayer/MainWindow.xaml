@@ -38,6 +38,12 @@
                         <MenuFlyout x:Name="RecentMenu" Placement="BottomEdgeAlignedLeft" Opening="RecentMenu_Opening" />
                     </DropDownButton.Flyout>
                 </DropDownButton>
+                <DropDownButton x:Name="DiscButton" IsTabStop="False" ToolTipService.ToolTip="Play a DVD or Blu-ray: a disc drive or an ISO file">
+                    <FontIcon Glyph="&#xE958;" FontSize="14" />
+                    <DropDownButton.Flyout>
+                        <MenuFlyout x:Name="DiscMenu" Placement="BottomEdgeAlignedLeft" Opening="DiscMenu_Opening" />
+                    </DropDownButton.Flyout>
+                </DropDownButton>
             </StackPanel>
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
                 <DropDownButton x:Name="DeviceButton" IsTabStop="False" ToolTipService.ToolTip="Audio output device">
@@ -190,6 +196,17 @@
                                     </StackPanel>
                                     <DropDownButton.Flyout>
                                         <MenuFlyout x:Name="ChapterMenu" Opening="ChapterMenu_Opening" />
+                                    </DropDownButton.Flyout>
+                                </DropDownButton>
+                                <DropDownButton x:Name="TitleButton" IsTabStop="False" Visibility="Collapsed"
+                                                ToolTipService.ToolTip="Disc title">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE958;" FontSize="14" />
+                                        <TextBlock x:Name="TitleLabel" FontSize="12" MaxWidth="110"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <DropDownButton.Flyout>
+                                        <MenuFlyout x:Name="TitleMenu" Opening="TitleMenu_Opening" />
                                     </DropDownButton.Flyout>
                                 </DropDownButton>
                                 <DropDownButton x:Name="SubtitleButton" IsTabStop="False" Visibility="Collapsed"

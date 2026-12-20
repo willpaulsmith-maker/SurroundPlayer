@@ -87,7 +87,7 @@
 <!-- ============================ COVER ============================ -->
 <section class="cover">
   <div>
-    <div class="kicker">User Manual · Version 1.9.3</div>
+    <div class="kicker">User Manual · Version 1.10.0</div>
     <h1>Surround Player</h1>
     <div class="sub">A music and video player that sends real surround sound to your TV and amplifier as a
       Dolby&nbsp;Digital or DTS bitstream, for Windows&nbsp;11 and macOS.</div>
@@ -104,7 +104,7 @@
     <li><span class="n">2</span><span class="t">Installation</span><span class="d">Windows, macOS, TV and amp setup</span></li>
     <li><span class="n">3</span><span class="t">The main window</span><span class="d">A tour of the controls</span></li>
     <li><span class="n">4</span><span class="t">Playing music</span><span class="d">Adding files, the playlist, search, playlists, cue sheets</span></li>
-    <li><span class="n">5</span><span class="t">Watching video</span><span class="d">Video, subtitles, audio tracks, full screen</span></li>
+    <li><span class="n">5</span><span class="t">Watching video</span><span class="d">Video, DVD and Blu-ray, subtitles, audio tracks, full screen</span></li>
     <li><span class="n">6</span><span class="t">Audio output</span><span class="d">Choosing the device, reading the output badge</span></li>
     <li><span class="n">7</span><span class="t">Settings</span><span class="d">Surround output, upmix, loudness, visualiser, sync</span></li>
     <li><span class="n">8</span><span class="t">The visualiser</span><span class="d">Presets and controls</span></li>
@@ -387,6 +387,28 @@
     <li>The player remembers the language you last picked and chooses it automatically next time. Until you pick one, it
       uses the track the file marks as default. Forced subtitles (for foreign-language scenes) are shown when nothing else is selected.</li>
   </ul>
+
+  <h3>DVD and Blu-ray <span style="font-weight:400;color:var(--muted);font-size:9.5pt">(1.10, Windows)</span></h3>
+  <p>Surround Player plays DVD-Video and Blu-ray discs that aren't copy-protected: discs you made yourself, ISO files, and
+    <code>VIDEO_TS</code> or <code>BDMV</code> folders (for example a backup copied with MakeMKV in its "backup" mode with
+    decryption on).</p>
+  <ul>
+    <li><b>Opening one:</b> the disc button beside <b>Open</b> lists your disc drives with the name of the disc in each,
+      and opens an ISO file or a disc folder. You can also drop an ISO or a disc folder on the window, or add a folder
+      that holds several: each disc becomes one item in the playlist. An ISO is mounted by Windows when it plays (as
+      double-clicking it in Explorer does) and dismounted when you close the player.</li>
+    <li><b>Titles:</b> a disc starts with its main film (the longest title). The title menu in the controls bar lists the
+      others with their lengths and chapter counts: extras, episodes, and on Blu-ray the disc's other playlists of a
+      minute or more.</li>
+    <li><b>Chapters, audio and subtitles</b> work as for files, with the languages the disc gives them.</li>
+    <li><b>Not included:</b> the disc's menus. Multi-angle scenes play their first angle.</li>
+    <li><b>Interlaced pictures</b> (much of DVD video, 1080i Blu-rays) have their two fields blended, which takes the
+      combing out of moving pictures. Films stored as whole pictures aren't changed.</li>
+  </ul>
+  <div class="box note"><b class="h">Shop-bought discs</b>
+    Almost every DVD and Blu-ray you buy is copy-protected (CSS on DVD, AACS and sometimes BD+ on Blu-ray), and Surround
+    Player can't unlock that. It recognises such a disc and says so instead of playing noise. Copy it to an MKV file with
+    MakeMKV first: the MKV keeps the film's audio tracks, subtitles and chapters, and plays here like any other file.</div>
 
   <h3>Lip sync</h3>
   <p>An amplifier needs a moment to decode Dolby Digital, so the sound can arrive slightly after the picture.

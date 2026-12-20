@@ -62,7 +62,7 @@ public static class PlaylistFile
             else
             {
                 lastSheet = null;
-                target = t.Path;
+                target = Disc.TryParse(t.Path, out _, out var source) ? source : t.Path;   // a disc title: the disc itself
                 title = t.Name;
             }
             string rel = Path.GetRelativePath(dir, Path.GetFullPath(target));

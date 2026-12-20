@@ -15,6 +15,7 @@
 #include "pc_upmix.h"
 #include "pc_loudness.h"
 #include "pc_vocal.h"
+#include "pc_disc.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -309,6 +310,11 @@ struct PCPlayer {
     uint8_t *pend_art;
     int pend_art_size;
     Chapter *chap, *pend_chap;       // chapters of the file being heard / the next one (read under `lock`)
+    // DVD / Blu-ray title (pc_disc.c): the byte stream, and its timestamps made into one timeline (disc_fix)
+    PCDisc *disc;
+    AVIOContext *disc_io;
+    struct { double off, end; int init, have_end; } dfx[64];
+    double dfx_base;
     int n_chap, n_pend_chap;
     AVFormatContext *old_fmt;        // the previous file's context, closed at the next switch/close
     int mc_req_ch, mc_req_rate;      // exclusive PCM request this file made (gapless must match)
@@ -1246,10 +1252,52 @@ static int queue_enough(PCPlayer *p, PacketQueue *q, int stream) {
     return enough;
 }
 
+// DVD / Blu-ray: timestamps restart between cells / play items. Each stream's timestamps are shifted onto the
+// title's timeline: at the start (and after a seek) by the segment's base, and wherever a stream jumps by more
+// than a second from where it was, so that it carries on from there. Subtitles (sparse) follow the video.
+static void disc_anchor(PCPlayer *p, int seg) {
+    memset(p->dfx, 0, sizeof(p->dfx));
+    p->dfx_base = pc_disc_base(p->disc, seg);
+}
+
+static void disc_fix(PCPlayer *p, AVPacket *pkt) {
+    int s = pkt->stream_index;
+    if (s < 0 || s >= 64) return;
+    AVStream *st = p->fmt->streams[s];
+    int64_t ts = pkt->dts != AV_NOPTS_VALUE ? pkt->dts : pkt->pts;
+    if (ts == AV_NOPTS_VALUE) return;
+    double tb = av_q2d(st->time_base);
+    int ref = s;
+    if (st->codecpar->codec_type == AVMEDIA_TYPE_SUBTITLE) {
+        ref = p->vstream >= 0 ? p->vstream : p->astream;
+        if (ref < 0 || ref >= 64) ref = s;
+    }
+    if (!p->dfx[ref].init) { p->dfx[ref].init = 1; p->dfx[ref].off = p->dfx_base; }
+    double t = ts * tb + p->dfx[ref].off;
+    if (ref == s) {
+        if (p->dfx[s].have_end && fabs(t - p->dfx[s].end) > 1.0) {
+            p->dfx[s].off += p->dfx[s].end - t;
+            t = p->dfx[s].end;
+        }
+        p->dfx[s].end = t + (pkt->duration > 0 ? pkt->duration * tb : 0);
+        p->dfx[s].have_end = 1;
+    }
+    int64_t d = llrint(p->dfx[ref].off / tb);
+    if (pkt->pts != AV_NOPTS_VALUE) pkt->pts += d;
+    if (pkt->dts != AV_NOPTS_VALUE) pkt->dts += d;
+}
+
 static void do_seek(PCPlayer *p, double pos) {
-    int64_t ts = (int64_t)((pos + p->start_time) * AV_TIME_BASE);
-    if (avformat_seek_file(p->fmt, -1, INT64_MIN, ts, ts, 0) < 0)
-        avformat_seek_file(p->fmt, -1, INT64_MIN, ts, INT64_MAX, 0);
+    if (p->disc) {
+        int seg = 0;
+        int64_t at = pc_disc_locate(p->disc, pos, &seg);
+        if (at >= 0) av_seek_frame(p->fmt, -1, at, AVSEEK_FLAG_BYTE);
+        disc_anchor(p, seg);
+    } else {
+        int64_t ts = (int64_t)((pos + p->start_time) * AV_TIME_BASE);
+        if (avformat_seek_file(p->fmt, -1, INT64_MIN, ts, ts, 0) < 0)
+            avformat_seek_file(p->fmt, -1, INT64_MIN, ts, INT64_MAX, 0);
+    }
     pc_mutex_lock(&p->lock);
     double off = p->dmx_offset;
     if (atomic_load(&p->pending)) p->pend_offset = -INFINITY;   // the next file is now the one heard
@@ -1397,6 +1445,7 @@ static Chapter *read_chapters(AVFormatContext *f, double start_time, int *count)
 // Returns 1 when the demuxer now reads the next file (a switch marker is queued for the audio
 // thread), 0 to end playback as usual.
 static int try_gapless(PCPlayer *p) {
+    if (p->disc) return 0;   // a disc title plays to its end; the next item opens normally
     pc_mutex_lock(&p->lock);
     char *path = p->next_path;
     p->next_path = NULL;
@@ -1556,6 +1605,7 @@ static void *demux_thread(void *arg) {
             pc_sleep_us(10000);
             continue;
         }
+        if (p->disc) disc_fix(p, pkt);
         if (pkt->stream_index == p->astream) pq_put(&p->aq, pkt);
         else if (pkt->stream_index == p->vstream) pq_put(&p->vq, pkt);
         else if (p->fmt->streams[pkt->stream_index]->codecpar->codec_type == AVMEDIA_TYPE_SUBTITLE) {
@@ -1878,7 +1928,47 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
     p->pend_offset = NAN;
     atomic_store(&p->pending, 0);
 
-    if (avformat_open_input(&p->fmt, path, NULL, NULL) < 0) {
+    if (!strncmp(path, PC_DISC_PREFIX, strlen(PC_DISC_PREFIX))) {
+        // a DVD / Blu-ray title: "pcdisc:<index>:<root>"
+        const char *q = path + strlen(PC_DISC_PREFIX);
+        char *colon = strchr(q, ':');
+        int index = atoi(q);
+        if (!colon || !(p->disc = pc_disc_open(colon + 1, index, err, errlen))) {
+            if (!colon) snprintf(err, errlen, "Bad disc address");
+            free_cfg(&p->cfg);
+            return -1;
+        }
+        unsigned char *buf = av_malloc(1 << 16);
+        p->fmt = avformat_alloc_context();
+        p->disc_io = buf ? avio_alloc_context(buf, 1 << 16, 0, p->disc, pc_disc_read, NULL, pc_disc_seek) : NULL;
+        if (!buf || !p->fmt || !p->disc_io) {
+            if (!p->disc_io) av_free(buf);
+            snprintf(err, errlen, "Out of memory");
+            goto disc_fail;
+        }
+        p->fmt->pb = p->disc_io;
+        p->fmt->flags |= AVFMT_FLAG_CUSTOM_IO;
+        AVDictionary *o = NULL;
+        av_dict_set(&o, "probesize", "50000000", 0);
+        av_dict_set(&o, "analyzeduration", "10000000", 0);
+        int r = avformat_open_input(&p->fmt, "", av_find_input_format(pc_disc_is_bluray(p->disc) ? "mpegts" : "mpeg"), &o);
+        av_dict_free(&o);
+        if (r < 0) { snprintf(err, errlen, "Could not read the disc's video"); goto disc_fail; }
+        // DVD subpictures usually start long after the probe: make their streams now, with the disc's palette
+        for (int i = 0; i < pc_disc_sub_count(p->disc); i++) {
+            AVStream *st = avformat_new_stream(p->fmt, NULL);
+            if (!st) break;
+            st->id = pc_disc_sub_id(p->disc, i);
+            st->codecpar->codec_type = AVMEDIA_TYPE_SUBTITLE;
+            st->codecpar->codec_id = AV_CODEC_ID_DVD_SUBTITLE;
+            const char *ex = pc_disc_sub_extradata(p->disc);
+            if (ex && (st->codecpar->extradata = av_mallocz(strlen(ex) + 1 + AV_INPUT_BUFFER_PADDING_SIZE))) {
+                memcpy(st->codecpar->extradata, ex, strlen(ex) + 1);
+                st->codecpar->extradata_size = (int)strlen(ex);
+            }
+        }
+        disc_anchor(p, 0);
+    } else if (avformat_open_input(&p->fmt, path, NULL, NULL) < 0) {
         snprintf(err, errlen, "Could not open file");
         free_cfg(&p->cfg);
         return -1;
@@ -1889,7 +1979,24 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         goto fail;
     }
     p->start_time = p->fmt->start_time != AV_NOPTS_VALUE ? p->fmt->start_time / (double)AV_TIME_BASE : 0;
-    p->chap = read_chapters(p->fmt, p->start_time, &p->n_chap);
+    if (p->disc) {
+        // the timeline starts at 0 (disc_fix), the length and chapters are the disc's, languages too
+        p->start_time = 0;
+        p->fmt->duration = (int64_t)(pc_disc_duration(p->disc) * AV_TIME_BASE);
+        for (unsigned i = 0; i < p->fmt->nb_streams; i++) {
+            AVStream *st = p->fmt->streams[i];
+            const char *l = pc_disc_language(p->disc, st->id);
+            if (l[0] && !av_dict_get(st->metadata, "language", NULL, 0)) av_dict_set(&st->metadata, "language", l, 0);
+        }
+        int n = pc_disc_chapter_count(p->disc);
+        if (n > 1 && (p->chap = av_calloc(n, sizeof(Chapter)))) {
+            for (int i = 0; i < n; i++) {
+                p->chap[i].start = pc_disc_chapter(p->disc, i);
+                snprintf(p->chap[i].title, sizeof(p->chap[i].title), "Chapter %d", i + 1);
+            }
+            p->n_chap = n;
+        }
+    } else p->chap = read_chapters(p->fmt, p->start_time, &p->n_chap);
 
     int vbest = av_find_best_stream(p->fmt, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
     for (unsigned i = 0; i < p->fmt->nb_streams; i++) {
@@ -2011,6 +2118,15 @@ fail:
     p->threads_running = 0;
     close_internal(p, 0);
     return -1;
+
+disc_fail:   // before the format context was opened
+    avformat_free_context(p->fmt);
+    p->fmt = NULL;
+    if (p->disc_io) { av_freep(&p->disc_io->buffer); avio_context_free(&p->disc_io); }
+    pc_disc_close(p->disc);
+    p->disc = NULL;
+    free_cfg(&p->cfg);
+    return -1;
 }
 
 void pc_player_close(PCPlayer *p) {
@@ -2075,6 +2191,9 @@ static void close_internal(PCPlayer *p, int keep_out) {
     p->vb = NULL;
     avformat_close_input(&p->fmt);
     avformat_close_input(&p->old_fmt);
+    if (p->disc_io) { av_freep(&p->disc_io->buffer); avio_context_free(&p->disc_io); }
+    pc_disc_close(p->disc);
+    p->disc = NULL;
     av_freep(&p->art);
     p->art_size = 0;
     av_freep(&p->next_path);

@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.10.0] — 2026-12-20
+
+### Added
+- **Windows: DVD and Blu-ray playback** for discs that aren't copy-protected: discs in a drive, ISO files (mounted
+  by Windows while they play) and `VIDEO_TS` / `BDMV` folders. A disc button beside Open lists the disc drives and opens
+  ISOs and disc folders; a disc starts with its main film, and a title menu in the controls bar lists the other titles.
+  Chapters, audio tracks and subtitles (with the disc's languages) work as for files. No disc menus; multi-angle scenes
+  play their first angle. Copy-protected discs (CSS, AACS, BD+) are recognised and not played: copy them to MKV with
+  MakeMKV first.
+- **Windows: interlaced video is deinterlaced** (the two fields blended) when the picture says it is interlaced, as much
+  DVD video and 1080i Blu-ray is.
+
+The engine part (reading the discs) is portable; the Mac app doesn't use it yet.
+
 ## [1.9.3] — 2026-12-17
 
 ### Changed

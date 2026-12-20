@@ -51,7 +51,7 @@ public sealed partial class PlayerModel
     {
         if (HasVideo)
         {
-            foreach (var f in FindSidecarSubtitles(track.Path)) AddSubtitleFileToEngine(f);
+            if (!track.IsDisc) foreach (var f in FindSidecarSubtitles(track.Path)) AddSubtitleFileToEngine(f);
             foreach (var f in _userSubFiles) AddSubtitleFileToEngine(f);
         }
         RefreshSubtitleTracks();

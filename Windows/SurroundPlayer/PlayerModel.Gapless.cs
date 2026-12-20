@@ -27,7 +27,7 @@ public sealed partial class PlayerModel
             bool fromStart = n.Cue == null || n.Cue.Start < 0.001;   // a cue span mid-file needs a seek: reopen
             bool otherFile = !string.Equals(n.Path, Current.Path, StringComparison.OrdinalIgnoreCase);
             bool video = VideoExtensions.Contains(System.IO.Path.GetExtension(n.Path), StringComparer.OrdinalIgnoreCase);
-            if (fromStart && otherFile && !video) next = n;
+            if (fromStart && otherFile && !video && !n.IsDisc) next = n;
         }
         if (next == _queuedNext) return;
         _queuedNext = next;

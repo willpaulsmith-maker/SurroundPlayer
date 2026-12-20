@@ -22,7 +22,10 @@ public sealed unsafe class VideoRenderer : IDisposable
 {
     private const string Hlsl = @"
 struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
-cbuffer C : register(b0) { float4 uvScale; float4 m0; float4 m1; float4 m2; };
+cbuffer C : register(b0) { float4 uvScale; float4 m0; float4 m1; float4 m2; float4 deint; };
+// deint: x = 1 for an interlaced picture, y = one line of luma (or of the RGB picture), z = one line of chroma, in
+// texture coordinates. Interlaced pictures are blended (1-2-1 vertically), which takes the combing out of moving
+// pictures; film DVDs are mostly stored progressive and aren't touched.
 VSOut vs(uint id : SV_VertexID) {
     VSOut o;
     float2 t = float2(id & 1, id >> 1);
@@ -36,9 +39,21 @@ Texture2D<float4> texRGB : register(t0);
 SamplerState samp : register(s0);
 float4 ps_yuv(VSOut i) : SV_Target {
     float4 v = float4(texY.Sample(samp, float3(i.uv, 0)), texUV.Sample(samp, float3(i.uv, 0)), 1);
+    if (deint.x > 0) {
+        float2 dy = float2(0, deint.y), dc = float2(0, deint.z);
+        v.x = 0.5 * v.x + 0.25 * (texY.Sample(samp, float3(i.uv - dy, 0)) + texY.Sample(samp, float3(i.uv + dy, 0)));
+        v.yz = 0.5 * v.yz + 0.25 * (texUV.Sample(samp, float3(i.uv - dc, 0)) + texUV.Sample(samp, float3(i.uv + dc, 0)));
+    }
     return float4(saturate(float3(dot(m0, v), dot(m1, v), dot(m2, v))), 1);
 }
-float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb, 1); }
+float4 ps_rgb(VSOut i) : SV_Target {
+    float3 c = texRGB.Sample(samp, i.uv).rgb;
+    if (deint.x > 0) {
+        float2 dy = float2(0, deint.y);
+        c = 0.5 * c + 0.25 * (texRGB.Sample(samp, i.uv - dy).rgb + texRGB.Sample(samp, i.uv + dy).rgb);
+    }
+    return float4(c, 1);
+}
 ";
 
     private readonly object _lock = new();
@@ -74,7 +89,7 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
         _psYuv = _device.CreatePixelShader(Compiler.Compile(Hlsl, "ps_yuv", "video.hlsl", "ps_5_0").Span);
         _psRgb = _device.CreatePixelShader(Compiler.Compile(Hlsl, "ps_rgb", "video.hlsl", "ps_5_0").Span);
         _sampler = _device.CreateSamplerState(SamplerDescription.LinearClamp);
-        _cb = _device.CreateBuffer(new BufferDescription(64, BindFlags.ConstantBuffer, ResourceUsage.Dynamic, CpuAccessFlags.Write));
+        _cb = _device.CreateBuffer(new BufferDescription(80, BindFlags.ConstantBuffer, ResourceUsage.Dynamic, CpuAccessFlags.Write));
     }
 
     /// Creates the swap chain and attaches it to the panel (UI thread).
@@ -232,14 +247,14 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
         if (fi.kind == Native.PC_FRAME_D3D11)
         {
             if (fi.shader_resource == 0 || !GetYuvViews(fi, out var y, out var uv, out int texW, out int texH)) return;
-            WriteConstants((float)fi.width / texW, (float)fi.height / texH, fi);
+            WriteConstants((float)fi.width / texW, (float)fi.height / texH, fi, 1f / texH, 2f / texH);
             _ctx.PSSetShader(_psYuv);
             _ctx.PSSetShaderResources(0, new[] { y, uv });
         }
         else if (fi.kind == Native.PC_FRAME_BGRA)
         {
             if (!UploadBgra(fi)) return;
-            WriteConstants(1, 1, fi);
+            WriteConstants(1, 1, fi, 1f / Math.Max(1, fi.height), 1f / Math.Max(1, fi.height));
             _ctx.PSSetShader(_psRgb);
             _ctx.PSSetShaderResource(0, _bgraSrv!);
         }
@@ -311,7 +326,7 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
     }
 
     // uvScale + the YUV -> RGB matrix (rows act on (Y, Cb, Cr, 1))
-    private void WriteConstants(float su, float sv, in Native.PCFrameInfo fi)
+    private void WriteConstants(float su, float sv, in Native.PCFrameInfo fi, float lineY, float lineC)
     {
         // AVColorSpace: 1 BT709, 5 BT470BG, 6 SMPTE170M, 9/10 BT2020; 2 unspecified
         int cs = fi.color_space;
@@ -325,15 +340,16 @@ float4 ps_rgb(VSOut i) : SV_Target { return float4(texRGB.Sample(samp, i.uv).rgb
         bool full = fi.color_range == 2;   // AVCOL_RANGE_JPEG
         float ys = full ? 1 : 255f / 219, yo = full ? 0 : -16f / 255 * ys;
         float cScale = full ? 1 : 255f / 224, co = -128f / 255 * cScale;
-        var data = stackalloc float[16]
+        var data = stackalloc float[20]
         {
             su, sv, 0, 0,
             ys, 0, kr * cScale, yo + kr * co,
             ys, -gb * cScale, -gr * cScale, yo - (gb + gr) * co,
             ys, kb * cScale, 0, yo + kb * co,
+            fi.interlaced != 0 ? 1 : 0, lineY, lineC, 0,
         };
         var m = _ctx.Map(_cb, 0, MapMode.WriteDiscard);
-        Buffer.MemoryCopy(data, (void*)m.DataPointer, 64, 64);
+        Buffer.MemoryCopy(data, (void*)m.DataPointer, 80, 80);
         _ctx.Unmap(_cb, 0);
     }
 

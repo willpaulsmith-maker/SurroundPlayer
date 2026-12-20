@@ -29,6 +29,7 @@ static void on_event(void *ctx, int event, const char *msg) {
 }
 
 static void on_frame(void *ctx, PCNativeFrame frame, double pts) {
+    if (getenv("PC_FRAME_DEBUG")) fprintf(stderr, "[frame] %.3f\n", pts);
     (void)frame; (void)pts;
     int n = ++(*(int *)ctx);
 #ifdef PCTEST_FRAME_INFO
@@ -140,6 +141,7 @@ int main(int argc, char **argv) {
                         "       pcdump play <media> [--device UID] [--pcm] [--dts] [--stereo] [--mc-pcm] [--track N] [--seconds N] [--debug]\n"
                         "         [--then <media2>]  (gapless: continue into media2; also for dumps)\n"
                         "         [--sub N] [--sub-file F]  (select a subtitle track / add a file; prints changes)\n"
+                    "         [--seek S]  (seek to S seconds right after opening; also for dumps)\n"
                         "         (play reopens at the same position when the output is lost)\n");
         return 1;
     }
@@ -154,7 +156,7 @@ int main(int argc, char **argv) {
     cfg.audio_track = -1;
     const char *media = argv[play ? 2 : 1];
     if (!play) cfg.dump_path = argv[2];
-    double seconds = 0;
+    double seconds = 0, seek_to = 0;
     float pregain = 0, volume = 0, vocal = 0;
     int volume_hw = 0, vocal_toggle_ms = 0, vocal_on = 1;
     int64_t next_vocal = 0;
@@ -175,6 +177,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--stereo")) cfg.stereo_bitstream = 1;
         else if (!strcmp(argv[i], "--mc-pcm")) cfg.multichannel_pcm = 1;
         else if (!strcmp(argv[i], "--track") && i + 1 < argc) cfg.audio_track = atoi(argv[++i]);
+        else if (!strcmp(argv[i], "--seek") && i + 1 < argc) seek_to = atof(argv[++i]);
         else if (!strcmp(argv[i], "--debug")) debug = 1;
         else if (!strcmp(argv[i], "--device") && i + 1 < argc) cfg.device_uid = argv[++i];
         else if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
@@ -224,6 +227,7 @@ int main(int argc, char **argv) {
     char err[512];
     if (pc_player_open(p, media, &cfg, 0, err, sizeof(err)) != 0) { fprintf(stderr, "open failed: %s\n", err); return 2; }
     if (then_media) pc_player_set_next(p, then_media);
+    if (seek_to > 0) pc_player_seek(p, seek_to);
     PCInfo info;
     pc_player_get_info(p, &info);
     printf("source: %s\noutput: %s\n", info.source_audio, info.output);

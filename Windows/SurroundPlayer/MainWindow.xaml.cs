@@ -187,6 +187,7 @@ public sealed partial class MainWindow : Window
             case nameof(PlayerModel.ArtworkScale): SizeArtwork(); break;
             case nameof(PlayerModel.IsScanning): UpdateCounts(); break;
             case nameof(PlayerModel.SelectedDevice): UpdateDeviceButton(); break;
+            case nameof(PlayerModel.CurrentDisc): UpdateTitleButton(); break;
             case nameof(PlayerModel.AudioTracks):
             case nameof(PlayerModel.CurrentAudioTrack):
                 AudioTrackButton.Visibility = Model.AudioTracks.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -502,7 +503,7 @@ public sealed partial class MainWindow : Window
     private void Open_Click(object sender, RoutedEventArgs e)
     {
         var exts = string.Join(";", PlayerModel.MediaExtensions.Select(x => "*." + x)
-                                 .Concat(new[] { "*.cue", "*.m3u", "*.m3u8" }));
+                                 .Concat(new[] { "*.cue", "*.m3u", "*.m3u8", "*.iso" }));
         AddFromDialog(folders: false, "Add Files", new[] { ("Music, video and playlists", exts), ("All files", "*.*") });
     }
 
@@ -673,7 +674,8 @@ public sealed partial class MainWindow : Window
         ChapterLabel.Visibility = Visibility.Visible;
         AudioTrackLabel.Visibility = Visibility.Visible;
         SubtitleLabel.Visibility = Visibility.Visible;
-        foreach (var label in new FrameworkElement[] { ChapterLabel, AudioTrackLabel, SubtitleLabel, SourceFormatText })
+        TitleLabel.Visibility = Visibility.Visible;
+        foreach (var label in new FrameworkElement[] { TitleLabel, ChapterLabel, AudioTrackLabel, SubtitleLabel, SourceFormatText })
         {
             RightControls.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             if (RightControls.DesiredSize.Width <= avail) break;
@@ -779,6 +781,60 @@ public sealed partial class MainWindow : Window
             if (file != null) Model.LoadSubtitleFile(file.Path);
         };
         SubtitleMenu.Items.Add(load);
+    }
+
+    // ------------------------------------------------------------------ DVD and Blu-ray
+
+    /// The Disc button: the disc drives (each with its disc's name), and an ISO file.
+    private void DiscMenu_Opening(object sender, object e)
+    {
+        DiscMenu.Items.Clear();
+        var drives = Disc.OpticalDrives();
+        foreach (var (root, label, ready) in drives)
+        {
+            string drive = root.TrimEnd('\\');
+            var item = new MenuFlyoutItem
+            {
+                Text = ready ? $"{drive}  {(label.Length > 0 ? label.Replace('_', ' ') : "Disc")}" : $"{drive}  (no disc)",
+                IsEnabled = ready,
+            };
+            item.Click += (_, _) => { Model.Add(new[] { root }, playFirst: true); };
+            DiscMenu.Items.Add(item);
+        }
+        if (drives.Count == 0) DiscMenu.Items.Add(new MenuFlyoutItem { Text = "No disc drive", IsEnabled = false });
+        DiscMenu.Items.Add(new MenuFlyoutSeparator());
+        var iso = new MenuFlyoutItem { Text = "Open an ISO file…" };
+        iso.Click += (_, _) => AddFromDialog(folders: false, "Open a DVD or Blu-ray ISO", new[] { ("Disc images", "*.iso") });
+        DiscMenu.Items.Add(iso);
+        var folder = new MenuFlyoutItem { Text = "Open a disc folder (VIDEO_TS or BDMV)…" };
+        folder.Click += (_, _) => AddFromDialog(folders: true, "Open a DVD or Blu-ray folder");
+        DiscMenu.Items.Add(folder);
+    }
+
+    private void UpdateTitleButton()
+    {
+        var disc = Model.CurrentDisc;
+        int now = Model.CurrentDiscTitle;
+        var t = disc?.Titles.FirstOrDefault(x => x.Index == now);
+        TitleButton.Visibility = disc != null && disc.Titles.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        TitleLabel.Text = t == null ? "" : disc!.Type == Native.PC_DISC_BLURAY ? $"Playlist {t.Number}" : $"Title {t.Number}";
+        ToolTipService.SetToolTip(TitleButton, t == null ? "Disc title" : $"{disc!.Kind}: {Disc.Describe(t, disc.Type)}");
+        FitRightControls();
+    }
+
+    private void TitleMenu_Opening(object sender, object e)
+    {
+        TitleMenu.Items.Clear();
+        var disc = Model.CurrentDisc;
+        if (disc == null) return;
+        int now = Model.CurrentDiscTitle;
+        foreach (var t in disc.Titles)
+        {
+            var item = new ToggleMenuFlyoutItem { Text = Disc.Describe(t, disc.Type), IsChecked = t.Index == now };
+            int index = t.Index;
+            item.Click += (_, _) => Model.PlayDiscTitle(index);
+            TitleMenu.Items.Add(item);
+        }
     }
 
     private void AudioTrackMenu_Opening(object sender, object e)

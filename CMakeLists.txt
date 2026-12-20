@@ -45,6 +45,7 @@ add_library(playercore_stub STATIC
     "${PC_DIR}/pc_upmix.c"
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/pc_vocal.c"
+    "${PC_DIR}/pc_disc.c"
     "${PC_DIR}/platform/stub/audio_stub.c"
     "${PC_DIR}/platform/stub/video_stub.c")
 target_include_directories(playercore_stub PUBLIC "${PC_DIR}" "${PC_DIR}/include")
@@ -64,6 +65,7 @@ add_library(playercore_win STATIC
     "${PC_DIR}/pc_upmix.c"
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/pc_vocal.c"
+    "${PC_DIR}/pc_disc.c"
     "${PC_DIR}/platform/windows/audio_wasapi.c"
     "${PC_DIR}/platform/windows/endpoint_volume.c"
     "${PC_DIR}/platform/windows/video_d3d11.c")
@@ -80,6 +82,7 @@ add_library(playercore SHARED
     "${PC_DIR}/pc_upmix.c"
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/pc_vocal.c"
+    "${PC_DIR}/pc_disc.c"
     "${PC_DIR}/platform/windows/audio_wasapi.c"
     "${PC_DIR}/platform/windows/endpoint_volume.c"
     "${PC_DIR}/platform/windows/video_d3d11.c")

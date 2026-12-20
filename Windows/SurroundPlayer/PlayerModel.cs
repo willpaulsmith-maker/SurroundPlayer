@@ -45,12 +45,25 @@ public sealed class Track : Observable
 
     public Track(string path) : this(path, null) { }
 
+    /// A DVD / Blu-ray title ("pcdisc:..."; see Disc.cs).
+    public bool IsDisc => Disc.IsDiscPath(Path);
+
     public Track(CueTrack cue) : this(cue.AudioPath, cue) { }
 
     private Track(string path, CueTrack? cue)
     {
         Path = path;
         Cue = cue;
+        if (Disc.TryParse(path, out int title, out string source))
+        {
+            // a disc title: the disc's name and the title (titles count from 1 on DVD; Blu-ray playlists are listed)
+            string label = Disc.Label(source);
+            Name = $"{label} · title {title + 1}";
+            Folder = label;
+            Ext = "DISC";
+            SearchText = Fold($"{label} {source}");
+            return;
+        }
         Name = cue != null ? $"{cue.Number:00}. {cue.Title}" : System.IO.Path.GetFileNameWithoutExtension(path);
         Folder = new DirectoryInfo(System.IO.Path.GetDirectoryName(path) ?? "").Name;
         Ext = System.IO.Path.GetExtension(path).TrimStart('.').ToUpperInvariant();
@@ -199,7 +212,7 @@ public sealed partial class PlayerModel : Observable
         for (int i = 0; i < s.Tracks.Count; i++)
         {
             var e = s.Tracks[i];
-            if (string.IsNullOrEmpty(e.Path) || !File.Exists(e.Path)) continue;
+            if (string.IsNullOrEmpty(e.Path) || !(File.Exists(e.Path) || Disc.SourceExists(e.Path))) continue;
             var t = e.Cue != null ? new Track(e.Cue) : new Track(e.Path);
             Playlist.Add(t);
             if (i == s.Current) current = t;
@@ -467,8 +480,10 @@ public sealed partial class PlayerModel : Observable
         var list = paths.ToList();
         NoteRecent(list);
         IsScanning = true;
-        var tracks = await Task.Run(() => Expand(list));
+        var problems = new List<string>();
+        var tracks = await Task.Run(() => Expand(list, problems));
         IsScanning = false;
+        if (problems.Count > 0) ErrorMessage = string.Join(" ", problems);   // copy-protected discs, ISOs that won't mount
         if (tracks.Count == 0) return;
         int at = Math.Clamp(insertAt ?? Playlist.Count, 0, Playlist.Count);
         for (int i = 0; i < tracks.Count; i++) Playlist.Insert(at + i, tracks[i]);
@@ -479,7 +494,7 @@ public sealed partial class PlayerModel : Observable
 
     /// Files and folders → playlist items. A .cue sheet becomes its tracks, and the audio
     /// files it covers aren't listed again on their own.
-    public static List<Track> Expand(IEnumerable<string> paths)
+    public static List<Track> Expand(IEnumerable<string> paths, List<string>? problems = null)
     {
         // a playlist file stands for its entries (files, cue sheets or folders), in place
         var input = new List<string>();
@@ -489,24 +504,45 @@ public sealed partial class PlayerModel : Observable
             else input.Add(p);
         }
 
+        // DVD / Blu-ray: a disc folder (or drive) or an .iso stands for its main title; inside a folder being
+        // scanned, a disc folder is one item and its VOB / M2TS files aren't listed
+        var discs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<string>();
         foreach (var p in input)
         {
             if (Directory.Exists(p))
             {
+                if (Disc.IsDiscFolder(p)) { discs.Add(p); files.Add(p); continue; }
                 var found = new List<string>();
-                try
+                var opts = new EnumerationOptions { IgnoreInaccessible = true,
+                                                    AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
+                void Walk(string dir)
                 {
-                    var opts = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true,
-                                                        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System };
-                    foreach (var f in Directory.EnumerateFiles(p, "*", opts))
-                        if (IsCue(f) || MediaExtensions.Contains(System.IO.Path.GetExtension(f).TrimStart('.'))) found.Add(f);
+                    try
+                    {
+                        foreach (var f in Directory.EnumerateFiles(dir, "*", opts))
+                            if (IsCue(f) || MediaExtensions.Contains(System.IO.Path.GetExtension(f).TrimStart('.')) || Disc.IsIso(f))
+                            {
+                                found.Add(f);
+                                if (Disc.IsIso(f)) discs.Add(f);
+                            }
+                        foreach (var d in Directory.EnumerateDirectories(dir, "*", opts))
+                        {
+                            if (Disc.IsDiscFolder(d)) { discs.Add(d); found.Add(d); }
+                            else Walk(d);
+                        }
+                    }
+                    catch { }
                 }
-                catch { }
+                Walk(p);
                 found.Sort(Native.StrCmpLogicalW);   // Explorer's natural order
                 files.AddRange(found);
             }
-            else if (File.Exists(p)) files.Add(p);
+            else if (File.Exists(p))
+            {
+                if (Disc.IsIso(p)) discs.Add(p);
+                files.Add(p);
+            }
         }
 
         var sheets = new Dictionary<string, List<CueTrack>>(StringComparer.OrdinalIgnoreCase);
@@ -524,10 +560,23 @@ public sealed partial class PlayerModel : Observable
         foreach (var f in files)
         {
             if (!emitted.Add(f)) continue;
-            if (IsCue(f)) tracks.AddRange(sheets[f].Select(c => new Track(c)));
+            if (discs.Contains(f)) { if (DiscTrack(f, problems) is Track dt) tracks.Add(dt); }
+            else if (IsCue(f)) tracks.AddRange(sheets[f].Select(c => new Track(c)));
             else if (!covered.Contains(System.IO.Path.GetFullPath(f))) tracks.Add(new Track(f));
         }
         return tracks;
+    }
+
+    /// A disc's main title as a playlist item (mounts an ISO; runs off the UI thread). Copy-protected discs and
+    /// ISOs that won't mount: none, and why in `problems`.
+    private static Track? DiscTrack(string source, List<string>? problems)
+    {
+        string? root = Disc.Root(source, out var err);
+        if (root == null) { problems?.Add($"{Disc.Label(source)}: {err}."); return null; }
+        var info = Disc.Probe(root);
+        if (info == null || info.Titles.Count == 0) { problems?.Add($"{Disc.Label(source)} isn't a DVD or Blu-ray Surround Player can read."); return null; }
+        if (info.ProtectionMessage is string m) { problems?.Add(m); return null; }
+        return new Track(Disc.MakePath(info.MainTitle, source));
     }
 
     public void Remove(IEnumerable<Track> tracks)
@@ -586,7 +635,7 @@ public sealed partial class PlayerModel : Observable
             ErrorMessage = $"{System.IO.Path.GetFileName(path)} no longer exists";
             return;
         }
-        var existing = Playlist.FirstOrDefault(t => t.Cue == null &&
+        var existing = Playlist.FirstOrDefault(t => t.Cue == null && !t.IsDisc &&
             string.Equals(System.IO.Path.GetFullPath(t.Path), path, StringComparison.OrdinalIgnoreCase));
         if (existing != null)
         {
@@ -610,6 +659,13 @@ public sealed partial class PlayerModel : Observable
 
     public unsafe void Play(Track track, double start = 0, bool paused = false, int audioTrack = -1)
     {
+        string openPath = track.Path;
+        if (Disc.TryParse(track.Path, out int discTitle, out string discSource))
+        {
+            if (!Disc.IsMounted(discSource)) { MountThenPlay(track, discSource, start, paused, audioTrack); return; }
+            string? root = Disc.Root(discSource, out _);
+            if (root != null) openPath = Disc.MakePath(discTitle, root);
+        }
         Interlocked.Increment(ref _generation);
         if (Current != track) Renderer?.Clear(); else Renderer?.DropViews();
         ErrorMessage = null;
@@ -639,10 +695,11 @@ public sealed partial class PlayerModel : Observable
         var err = new byte[512];
         int rc;
         DebugTrace.Log($"play: open {track.Name}");
-        fixed (byte* e = err) rc = Native.pc_player_open(_player, track.Path, ref cfg, paused ? 1 : 0, e, err.Length);
+        fixed (byte* e = err) rc = Native.pc_player_open(_player, openPath, ref cfg, paused ? 1 : 0, e, err.Length);
         DebugTrace.Log($"play: opened rc={rc}");
         if (uidPtr != IntPtr.Zero) Marshal.FreeCoTaskMem(uidPtr);
         Current = track;
+        CurrentDisc = Disc.IsDiscPath(openPath) && Disc.TryParse(openPath, out _, out var dr) ? Disc.Probe(dr) : null;
         if (rc != 0)
         {
             _isOpen = false;
@@ -763,6 +820,7 @@ public sealed partial class PlayerModel : Observable
         Native.pc_set_device_change_callback(null, IntPtr.Zero);
         Native.pc_player_close(_player);
         Native.SetThreadExecutionState(Native.ES_CONTINUOUS);
+        Disc.DismountAll();
     }
 
     private void TrackFinished(int generation)
@@ -783,7 +841,7 @@ public sealed partial class PlayerModel : Observable
         if (_readErrorTrack != Current) { _readErrorTrack = Current; _readErrors = 0; }
         var track = Current;
         double pos = Position;
-        if (++_readErrors <= 3 && System.IO.File.Exists(track.Path))
+        if (++_readErrors <= 3 && (System.IO.File.Exists(track.Path) || Disc.SourceExists(track.Path)))
         {
             Play(track, pos, !IsPlaying, CurrentAudioTrack);
             if (_isOpen) return;
@@ -951,7 +1009,7 @@ public sealed partial class PlayerModel : Observable
             Marshal.Copy(art, bytes, 0, size);
             Artwork = bytes;
         }
-        else Artwork = FolderArt(track.Path);
+        else if (!track.IsDisc) Artwork = FolderArt(track.Path);
         // the hardware/software decode note is only known once frames arrive
         int gen = _generation;
         var t = _ui.CreateTimer();

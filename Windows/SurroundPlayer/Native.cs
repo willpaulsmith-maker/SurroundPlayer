@@ -74,7 +74,27 @@ internal static unsafe class Native
         public int shader_resource;
         public IntPtr bgra;
         public int stride;
+        public int interlaced;         // 1: interlaced picture (the renderer blends the fields)
     }
+
+    // DVD and Blu-ray (pc_disc.c)
+    public const int PC_DISC_DVD = 1, PC_DISC_BLURAY = 2;
+    public const int PC_DISC_CSS = 1, PC_DISC_AACS = 2, PC_DISC_BDPLUS = 3;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PCDiscInfo { public int type, protection, titles, main_title; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PCDiscTitle
+    {
+        public double duration;
+        public int chapters, angles, number, audio_tracks, subtitle_tracks;
+    }
+
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int pc_disc_probe([MarshalAs(UnmanagedType.LPUTF8Str)] string root, out PCDiscInfo info);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
+    public static extern int pc_disc_title([MarshalAs(UnmanagedType.LPUTF8Str)] string root, int index, out PCDiscTitle title);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     public delegate void VideoCallback(IntPtr ctx, IntPtr frame, double pts);

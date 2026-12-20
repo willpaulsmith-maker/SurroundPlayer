@@ -110,6 +110,7 @@ typedef struct {
     int shader_resource;        // 1: the slice can be bound as an SRV directly; 0: copy it first
     const uint8_t *bgra;        // PC_FRAME_BGRA only
     int stride;
+    int interlaced;             // 1: an interlaced picture (DVD, 1080i): the UI blends its fields
 } PCFrameInfo;
 
 // The device the UI renders with. Decoded textures live on it, so the UI can sample
@@ -297,6 +298,29 @@ PC_API int pc_player_output_lost(PCPlayer *p);
 PC_API void pc_player_set_vis_enabled(PCPlayer *p, int enabled);
 PC_API int pc_player_vis_samples(PCPlayer *p, float *lr, int frames);
 PC_API void pc_player_debug(PCPlayer *p); // dumps internal state to stderr
+
+// DVD-Video and Blu-ray (pc_disc.c). `root` is a disc's top folder: a drive ("D:\\"), a mounted ISO, a folder holding
+// VIDEO_TS or BDMV, or the VIDEO_TS / BDMV folder itself. A title is opened with pc_player_open as
+// "pcdisc:<index>:<root>" (index 0-based, as listed here); chapters, audio and subtitle tracks then work as for
+// files. No disc menus. Copy-protected discs (CSS, AACS, BD+) are recognised and not played.
+typedef enum { PC_DISC_NONE = 0, PC_DISC_DVD = 1, PC_DISC_BLURAY = 2 } PCDiscType;
+typedef enum { PC_DISC_UNPROTECTED = 0, PC_DISC_CSS = 1, PC_DISC_AACS = 2, PC_DISC_BDPLUS = 3 } PCDiscProtection;
+typedef struct {
+    int type;           // PCDiscType
+    int protection;     // PCDiscProtection (checked on the main title)
+    int titles;         // DVD: every title; Blu-ray: playlists of a minute or more, duplicates dropped
+    int main_title;     // index of the longest
+} PCDiscInfo;
+typedef struct {
+    double duration;    // seconds
+    int chapters;
+    int angles;         // DVD; 1 on Blu-ray (the first angle is played)
+    int number;         // DVD title number, or the Blu-ray playlist's number (00800.mpls = 800)
+    int audio_tracks, subtitle_tracks;
+} PCDiscTitle;
+// 0 and *out filled if `root` is a disc, else -1.
+PC_API int pc_disc_probe(const char *root, PCDiscInfo *out);
+PC_API int pc_disc_title(const char *root, int index, PCDiscTitle *out);
 
 #ifdef __cplusplus
 }

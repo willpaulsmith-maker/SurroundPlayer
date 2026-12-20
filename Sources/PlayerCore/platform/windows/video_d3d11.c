@@ -133,6 +133,7 @@ static AVFrame *sw_frame_to_bgra(PCVideoBackend *b, const AVFrame *f) {
                              1 << 16, 1 << 16);
     sws_scale(b->sws, (const uint8_t *const *)f->data, f->linesize, 0, f->height, o->data, o->linesize);
     o->sample_aspect_ratio = f->sample_aspect_ratio;
+    o->flags |= f->flags & AV_FRAME_FLAG_INTERLACED;
     o->colorspace = AVCOL_SPC_BT709;
     o->color_primaries = AVCOL_PRI_BT709;
     o->color_trc = AVCOL_TRC_BT709;
@@ -176,6 +177,7 @@ int pc_frame_info(PCNativeFrame frame, PCFrameInfo *out) {
     out->color_primaries = f->color_primaries;
     out->color_trc = f->color_trc;
     out->color_range = f->color_range;
+    out->interlaced = (f->flags & AV_FRAME_FLAG_INTERLACED) != 0;
     if (f->format == AV_PIX_FMT_D3D11) {
         ID3D11Texture2D *tex = (ID3D11Texture2D *)f->data[0];
         D3D11_TEXTURE2D_DESC desc;

@@ -73,6 +73,25 @@ docs; this file is the context for continuing development.
   video). Hardened in 1.9.1: `VideoRenderer.Present` catches (an exception leaving that native callback ended the process), `DropViews` on a
   same-track reopen, `CrashLog.cs` (`crash.log` in DataDir; UI-thread exceptions are shown and survived).
 
+- **DVD and Blu-ray (2026-12-20, 1.10.0, Windows app; engine portable):** `pc_disc.c/.h`, our own reader (no libdvdread / libbluray:
+  GPL or more dependencies). DVD: VIDEO_TS.IFO + VTS_nn_0.IFO (titles, PGC cells as sector ranges of VTS_nn_1..9.VOB, PTT chapters,
+  audio/subpicture languages via the PGC's control words, the subpicture palette and size as dvdsub extradata); angle blocks: first
+  angle. Blu-ray: BDMV/PLAYLIST/*.mpls (play items cut to IN/OUT by a PTS binary search of the M2TS on the video PID; marks = chapters;
+  STN table PIDs + languages); titles = playlists >= 60 s, duplicates (same clips/in/out) dropped. Engine: `pcdisc:<index>:<root>`
+  paths in `pc_player_open` (custom AVIOContext over the pieces, "mpeg" / "mpegts" demuxer, DVD subtitle streams pre-created with
+  st->id because they start after the probe), `disc_fix` in the demux thread (per-stream timestamp offset: segment base at start /
+  after a seek, then carried across any jump > 1 s; subtitles follow the video), `do_seek` uses `pc_disc_locate` (DVD: binary search
+  of NAV packs' vobu_s_ptm; Blu-ray: PTS search) + AVSEEK_FLAG_BYTE. No gapless for discs. Protection: CSS = scrambled PES bits in the
+  first cell (or unreadable sectors), AACS = an encrypted aligned unit (cpi bits / no sync bytes), BD+ = BDSVM/00000.svm; such titles
+  fail to open with a MakeMKV message. Public API `pc_disc_probe` / `pc_disc_title` (one-disc cache). `pcdump --seek S` (dumps too),
+  `PC_FRAME_DEBUG=1` prints presented frames. Tested on Linux with a dvdauthor-made DVD (2 cells with restarting timestamps, chapters,
+  en/de AC3, spumux subtitles) and a hand-made BDMV (ffmpeg m2ts, our own MPLS: two clips, a cut playlist, a duplicate, a short one):
+  lengths, chapters, languages, frame-exact seeks in every segment, seamless joins, subtitles, CSS/AACS/BD+ detection. **Not tried on
+  a real disc, drive or ISO mount.** App: `Disc.cs` (paths, ISO mount via PowerShell Mount-DiskImage, dismounted in Shutdown only if
+  we mounted it, labels, optical drives), `PlayerModel.Discs.cs` (`CurrentDisc`, `PlayDiscTitle`, `MountThenPlay`), `Expand` (disc
+  folders / ISOs = one item each, not their VOB/M2TS), Disc button + Title button in MainWindow. Deinterlace: `PCFrameInfo.interlaced`
+  (AV_FRAME_FLAG_INTERLACED), a 1-2-1 vertical blend in VideoRenderer's shaders (cbuffer 80 bytes).
+
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);
   `pc_player_chapter_count` / `pc_player_chapter`, read under `lock`. `pcdump` prints `chapter N start [title]`; regress "Chapters".
