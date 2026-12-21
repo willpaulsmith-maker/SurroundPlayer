@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.4] — 2026-12-21
+
+### Changed
+- **Windows: vocal enhancement goes up to 200%**, twice as strong as the old maximum: voices are lifted by up to about
+  24 dB and everything else ducked by up to 28 dB. 0 to 100% sound exactly as before. The limiter still keeps the
+  peaks at -1 dBFS.
+
 ## [1.10.3] — 2026-12-21
 
 ### Fixed

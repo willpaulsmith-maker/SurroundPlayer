@@ -52,7 +52,7 @@ public sealed class Settings
     public int vinylWowPct { get; set; } = 0;            // 0..100
     public int preGainDb { get; set; } = 0;              // -12..0: pre-gain (headroom) before everything (1.6.1)
     public bool vocalEnabled { get; set; } = false;       // vocal enhancement (1.9.0)
-    public int vocalAmountPct { get; set; } = 50;        // 0..100
+    public int vocalAmountPct { get; set; } = 50;        // 0..200 (100 = the strength before 1.10.4)
     public double upmixRearDelayMs { get; set; } = 10;
     public int upmixRearHighcutHz { get; set; } = 7000;  // 0 = off
     public UpmixValues? upmixCustom { get; set; }        // the Custom profile, kept while a preset is chosen

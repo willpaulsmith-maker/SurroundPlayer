@@ -189,7 +189,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--loud-toggle-ms") && i + 1 < argc) loud_toggle_ms = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--loudness") && i + 1 < argc) parse_loudness(argv[++i], &loud);
         else if (!strcmp(argv[i], "--pregain") && i + 1 < argc) pregain = (float)atof(argv[++i]);   // dB, -12..0
-        else if (!strcmp(argv[i], "--vocal") && i + 1 < argc) vocal = (float)atof(argv[++i]);       // %, 0..100
+        else if (!strcmp(argv[i], "--vocal") && i + 1 < argc) vocal = (float)atof(argv[++i]);       // %, 0..200
         else if (!strcmp(argv[i], "--vocal-toggle-ms") && i + 1 < argc) vocal_toggle_ms = atoi(argv[++i]);   // live: --vocal on and off
         else if (!strcmp(argv[i], "--volume") && i + 1 < argc) volume = (float)atof(argv[++i]);     // dB, 0..-96 (= silent)
         else if (!strcmp(argv[i], "--volume-hw")) volume_hw = 1;

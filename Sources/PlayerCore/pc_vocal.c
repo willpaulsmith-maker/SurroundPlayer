@@ -1,8 +1,9 @@
 // Vocal enhancement. It works mostly by contrast, since loud material leaves no room for a plain boost (1.9.0 only
 // boosted, and on loud masters its limiter took nearly all of it back):
 //  - The lift: two bells on the voice, a broad one (1.1 kHz) and a narrower one on presence / consonants (3 kHz). At
-//    100% about +12 dB around 3 kHz, +9 dB at 1 kHz, little in the bass.
-//  - The duck: while there is a voice, everything else is turned down in the same range, by up to 14 dB.
+//    100% about +12 dB around 3 kHz, +9 dB at 1 kHz, little in the bass. The amount goes to 200% (twice the dB:
+//    about +24 dB at 3 kHz, the duck to 28 dB), asked for by the user (Player 1.10.4).
+//  - The duck: while there is a voice, everything else is turned down in the same range, by up to 14 dB at 100%.
 //  - Where the voice is: the front centre if there is one (film dialogue), and what front left and right have in common,
 //    (L+R)/2. Multichannel music often has the singer there, with little or nothing in the centre (1.9.1 only looked at the
 //    centre, and did nothing on such mixes). With a centre, (L+R)/2 counts as voice when the centre is much weaker, or
@@ -136,7 +137,7 @@ static inline double voice_band(PCVocal *v, State *s, double x) { return run(&v-
 void pc_vocal_process(PCVocal *v, void **d, int n, int ch, int fmt, unsigned long long mask, double amount) {
     if (n <= 0 || ch <= 0) return;
     if (!(amount > 0)) amount = 0;
-    if (amount > 1) amount = 1;
+    if (amount > 2) amount = 2;
     if (ch != v->ch || mask != v->mask) { pc_vocal_reset(v); v->ch = ch; v->mask = mask; }
     if (v->now < 0) v->now = amount;
     if (amount == 0 && v->now == 0 && v->env == 0) {     // off: untouched; filters start clean next time

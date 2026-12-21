@@ -536,6 +536,8 @@ VP="--pcm --no-upmix"
 run "$W/ve_mid.flac" "$W/ve0.raw" $VP && run "$W/ve_mid.flac" "$W/veo.raw" $VP --vocal 0 && { cmp -s "$W/ve0.raw" "$W/veo.raw" && pass "vocal 0%: bit-identical" || fail "vocal 0% changed the sound"; }
 run "$W/ve_mid.flac" "$W/ve1.raw" $VP --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.5 8,11 10,13 0,3
 run "$W/ve_mid.flac" "$W/ve5.raw" $VP --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,0.8 4,5.6 5,6.6 0,1.7
+run "$W/ve_mid.flac" "$W/ve2.raw" $VP --vocal 200 && within "vocal 200%: twice the dB of 100% (the limiter takes up to 2 dB off the whole)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve2.raw" 2 0)" -2,3 16,22 20,26 -2,6
+run "$W/ve_mid.flac" "$W/ve3.raw" $VP --vocal 300 && { cmp -s "$W/ve2.raw" "$W/ve3.raw" && pass "vocal 300% is held to 200%" || fail "vocal 300% differs from 200%"; }
 run "$W/ve_side.flac" "$W/vs0.raw" $VP && run "$W/ve_side.flac" "$W/vs1.raw" $VP --vocal 100 && within "vocal 100%, out of phase: untouched" "$(vl "$W/vs0.raw" 2 0)" "$(vl "$W/vs1.raw" 2 0)" -0.05,0.05 -0.05,0.05 -0.05,0.05 -0.05,0.05
 run "$W/ve_left.flac" "$W/vle.raw" $VP --vocal 100 && run "$W/ve_left.flac" "$W/vl0.raw" $VP && {
     within "vocal 100%, all on the left: stays as it is" "$(vl "$W/vl0.raw" 2 0)" "$(vl "$W/vle.raw" 2 0)" -0.1,0.1 -0.1,0.1 -0.1,0.1 -0.1,0.1
@@ -575,6 +577,13 @@ import sys
 from array import array
 a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); print('%.4f' % max(map(abs, a)))" "$W/vel.raw")
     "$PY" -I -c "import sys; sys.exit(not 0.85 < float(sys.argv[1]) < 0.8925)" "$r" && pass "vocal 100% on a loud voice: limited, peak $r" || fail "vocal limiter: peak $r"
+}
+run "$W/ve_loud.flac" "$W/vel2.raw" $VP --vocal 200 && {
+    r=$("$PY" -I -c "
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); print('%.4f' % max(map(abs, a)))" "$W/vel2.raw")
+    "$PY" -I -c "import sys; sys.exit(not 0.85 < float(sys.argv[1]) < 0.8925)" "$r" && pass "vocal 200% on a loud voice: limited, peak $r" || fail "vocal limiter at 200%: peak $r"
 }
 run "$W/ve_mid.flac" "$W/vu0.raw" --mc-pcm --upmix && run "$W/ve_mid.flac" "$W/vu1.raw" --mc-pcm --upmix --vocal 100 && {
     for c in 0 2; do within "vocal 100%, stereo upmixed to 5.1: channel $c" "$(vl "$W/vu0.raw" 6 $c)" "$(vl "$W/vu1.raw" 6 $c)" -0.3,1.5 8,11 10,13 -0.3,3; done

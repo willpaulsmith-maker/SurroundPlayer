@@ -2302,7 +2302,7 @@ void pc_player_set_pregain(PCPlayer *p, float db) {
 void pc_player_set_vocal(PCPlayer *p, float percent) {
     if (!p) return;
     if (!(percent > 0)) percent = 0;
-    if (percent > 100) percent = 100;
+    if (percent > 200) percent = 200;   // 100% = the original strength; up to twice its dB
     atomic_store(&p->voc_pm, (int)lrintf(percent * 10.0f));
 }
 

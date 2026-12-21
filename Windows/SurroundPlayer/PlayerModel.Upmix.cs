@@ -95,7 +95,7 @@ public sealed partial class PlayerModel
     public int VocalState => _isOpen ? Native.pc_player_vocal_state(_player) : -1;
     /// Decoded sound with the effect on: the output badge says so.
     public bool VocalActive => Vocal && _settings.vocalAmountPct > 0 && _isOpen && OutputMode >= 0 && OutputMode != Native.PC_MODE_PASSTHROUGH;
-    public double VocalAmountPct { get => _settings.vocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetLoud(() => _settings.vocalAmountPct = v, _settings.vocalAmountPct != v); Raise(nameof(VocalActive)); } }
+    public double VocalAmountPct { get => _settings.vocalAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 200); SetLoud(() => _settings.vocalAmountPct = v, _settings.vocalAmountPct != v); Raise(nameof(VocalActive)); } }
 
     // Follow Windows volume (1.7.0): LoudListenDb is the level at full volume and the output's Windows volume moves it.
     // Where Windows' volume doesn't reach (AC3/DTS, exclusive PCM) the engine turns the sound down to match.
@@ -189,7 +189,7 @@ public sealed partial class PlayerModel
         var l = LoudnessEngine;
         Native.pc_player_set_loudness(_player, ref l);
         Native.pc_player_set_pregain(_player, Math.Clamp(_settings.preGainDb, -12, 0));
-        Native.pc_player_set_vocal(_player, _settings.vocalEnabled ? Math.Clamp(_settings.vocalAmountPct, 0, 100) : 0);
+        Native.pc_player_set_vocal(_player, _settings.vocalEnabled ? Math.Clamp(_settings.vocalAmountPct, 0, 200) : 0);
         bool follow = _settings.loudFollowVolume;
         Native.pc_player_set_volume(_player, !follow ? 0 : _volume.Muted ? -96 : _volume.Db, follow && _volume.Hardware ? 1 : 0);
     }

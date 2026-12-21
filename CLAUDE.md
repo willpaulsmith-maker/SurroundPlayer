@@ -65,6 +65,10 @@ docs; this file is the context for continuing development.
   The user reported "no effect" twice: 1.9.0 only lifted (a loud master's limiter took it back; AC3 films passed through); 1.9.1 took only the
   centre as the voice in 5.1 (music mixes with the singer in FL/FR: nothing). Now voice = centre and/or (L+R)/2: beside a centre the mid
   counts if the centre is much weaker or both carry the same sound (0.25 s correlation), else it's ducked.
+  **1.10.4:** amount up to 200% (user asked for twice the strength): `pc_vocal_process` takes 0..2 (dB scale linearly, so 200% =
+  +16/+17 dB bells, -28 dB duck), `pc_player_set_vocal` 0..200, the Settings slider and `VocalAmountPct` 0..200; regress "vocal 200%"
+  (+17.9 / +22.2 dB at 1 / 3 kHz; the limiter takes up to ~1 dB off the whole) and "300% held to 200%". The Bridge's copy is identical;
+  it still clamps at 100%.
   `pc_player_vocal_state` (-1 not running, 0 no voice, 1 centre, 2 fronts): the "Now:" line in Settings ▸ Vocals; badge " · VOCALS" (`VocalActive`).
   App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`. **While on, `passthrough` is 0** (`PlayerModel.Play`), and toggling it
   reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress "Vocal enhancement".

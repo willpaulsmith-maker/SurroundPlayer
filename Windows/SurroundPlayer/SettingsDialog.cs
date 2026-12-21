@@ -290,7 +290,7 @@ public sealed class SettingsDialog : ContentDialog
         // vocal enhancement (1.9.0): before the upmix and the loudness filter
         panel.Children.Add(Section("Vocals"));
         var voc = new StackPanel { Spacing = 10 };
-        AddLoudSlider("Amount", 0, 100, 5, () => _m.VocalAmountPct, v => _m.VocalAmountPct = v, v => v == 0 ? "off" : $"{v:0} %");
+        AddLoudSlider("Amount", 0, 200, 5, () => _m.VocalAmountPct, v => _m.VocalAmountPct = v, v => v == 0 ? "off" : $"{v:0} %");
         var vocRow = _loud.Children[^1];   // AddLoudSlider adds to _loud: move it here
         _loud.Children.RemoveAt(_loud.Children.Count - 1);
         voc.Children.Add(_vocalOn);
