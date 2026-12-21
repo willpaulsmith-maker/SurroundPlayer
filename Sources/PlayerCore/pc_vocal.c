@@ -1,8 +1,9 @@
 // Vocal enhancement. It works mostly by contrast, since loud material leaves no room for a plain boost (1.9.0 only
 // boosted, and on loud masters its limiter took nearly all of it back):
-//  - The lift: two bells on the voice, a broad one (1.1 kHz) and a narrower one on presence / consonants (3 kHz). At
-//    100% about +12 dB around 3 kHz, +9 dB at 1 kHz, little in the bass. The amount goes to 200% (twice the dB:
-//    about +24 dB at 3 kHz, the duck to 28 dB), asked for by the user (Player 1.10.4).
+//  - The lift: two bells on the voice, a broad one (800 Hz) and one on presence / consonants (2.3 kHz). At 100% a
+//    plateau of +7 to +10 dB from about 500 Hz to 2 kHz, +7.6 dB at 3 kHz, half that by 4.5 kHz, little in the bass.
+//    (Up to 1.10.4 it peaked at +11.5 dB at 3 kHz, which the user found bright; 1.10.5 spreads it wider and lower.) The amount goes to 200% (twice the dB:
+//    the duck to 28 dB), asked for by the user (Player 1.10.4).
 //  - The duck: while there is a voice, everything else is turned down in the same range, by up to 14 dB at 100%.
 //  - Where the voice is: the front centre if there is one (film dialogue), and what front left and right have in common,
 //    (L+R)/2. Multichannel music often has the singer there, with little or nothing in the centre (1.9.1 only looked at the
@@ -22,14 +23,14 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define BODY_HZ 1100.0
-#define BODY_Q 0.55
-#define BODY_DB 8.0
-#define PRES_HZ 3000.0
-#define PRES_Q 0.9
-#define PRES_DB 8.5
-#define DUCK_HZ 1500.0
-#define DUCK_Q 0.35
+#define BODY_HZ 800.0
+#define BODY_Q 0.35
+#define BODY_DB 7.0
+#define PRES_HZ 2300.0
+#define PRES_Q 0.7
+#define PRES_DB 5.5
+#define DUCK_HZ 1200.0
+#define DUCK_Q 0.3
 #define DUCK_DB 14.0
 #define DUCK_S 0.120         // the duck follows the voice this smoothly
 #define MAX_CH 8

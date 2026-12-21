@@ -534,9 +534,9 @@ ff -f lavfi -i "aevalsrc=0.9*sin(2*PI*3000*t)|0.9*sin(2*PI*3000*t):s=48000:d=5" 
 vl() { "$PY" -I "$W/lev.py" "$1" $2 $3 $VT; }
 VP="--pcm --no-upmix"
 run "$W/ve_mid.flac" "$W/ve0.raw" $VP && run "$W/ve_mid.flac" "$W/veo.raw" $VP --vocal 0 && { cmp -s "$W/ve0.raw" "$W/veo.raw" && pass "vocal 0%: bit-identical" || fail "vocal 0% changed the sound"; }
-run "$W/ve_mid.flac" "$W/ve1.raw" $VP --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.5 8,11 10,13 0,3
-run "$W/ve_mid.flac" "$W/ve5.raw" $VP --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,0.8 4,5.6 5,6.6 0,1.7
-run "$W/ve_mid.flac" "$W/ve2.raw" $VP --vocal 200 && within "vocal 200%: twice the dB of 100% (the limiter takes up to 2 dB off the whole)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve2.raw" 2 0)" -2,3 16,22 20,26 -2,6
+run "$W/ve_mid.flac" "$W/ve1.raw" $VP --vocal 100 && within "vocal 100%, voice in the middle (60 Hz, 1, 3, 12 kHz)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve1.raw" 2 0)" 0,1.5 7.5,10 6.5,9 0,3
+run "$W/ve_mid.flac" "$W/ve5.raw" $VP --vocal 50 && within "vocal 50%: half the dB" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve5.raw" 2 0)" 0,1 3.6,5 3,4.6 0,1.7
+run "$W/ve_mid.flac" "$W/ve2.raw" $VP --vocal 200 && within "vocal 200%: twice the dB of 100% (the limiter takes up to 2 dB off the whole)" "$(vl "$W/ve0.raw" 2 0)" "$(vl "$W/ve2.raw" 2 0)" -2,3 15,20 13,18 -2,6
 run "$W/ve_mid.flac" "$W/ve3.raw" $VP --vocal 300 && { cmp -s "$W/ve2.raw" "$W/ve3.raw" && pass "vocal 300% is held to 200%" || fail "vocal 300% differs from 200%"; }
 run "$W/ve_side.flac" "$W/vs0.raw" $VP && run "$W/ve_side.flac" "$W/vs1.raw" $VP --vocal 100 && within "vocal 100%, out of phase: untouched" "$(vl "$W/vs0.raw" 2 0)" "$(vl "$W/vs1.raw" 2 0)" -0.05,0.05 -0.05,0.05 -0.05,0.05 -0.05,0.05
 run "$W/ve_left.flac" "$W/vle.raw" $VP --vocal 100 && run "$W/ve_left.flac" "$W/vl0.raw" $VP && {
@@ -546,7 +546,7 @@ run "$W/ve_left.flac" "$W/vle.raw" $VP --vocal 100 && run "$W/ve_left.flac" "$W/
 for m in --mc-pcm "--dts --no-passthrough" "--no-passthrough"; do
     run "$W/ve_51.flac" "$W/v60.raw" $m --no-upmix && run "$W/ve_51.flac" "$W/v61.raw" $m --no-upmix --vocal 100 && {
         if [ "$m" != --mc-pcm ]; then for i in 0 1; do ff -f spdif -i "$W/v6$i.raw" -ac 6 -f f32le "$W/v6x.raw"; mv "$W/v6x.raw" "$W/v6$i.raw"; done; fi
-        within "vocal 100%, 5.1 $m: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.5 8,11 10,13 -0.2,3
+        within "vocal 100%, 5.1 $m: centre" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v61.raw" 6 2)" -0.2,1.5 7.5,10 6.5,9 -0.2,3
         for c in 0 4; do within "vocal 100%, 5.1 $m: channel $c ducked under the voice" "$("$PY" -I "$W/lev.py" "$W/v60.raw" 6 $c 1300 2200)" \
             "$("$PY" -I "$W/lev.py" "$W/v61.raw" 6 $c 1300 2200)" -14.5,-9 -14.5,-9; done
     }
@@ -554,7 +554,7 @@ done
 for f in f b; do
     run "$W/ve_51$f.flac" "$W/v70.raw" --mc-pcm --no-upmix && run "$W/ve_51$f.flac" "$W/v71.raw" --mc-pcm --no-upmix --vocal 100 && {
         grep -q "vocal: voice in the middle of the fronts" "$W/log.txt" && pass "vocal, 5.1 music ($f): found in the fronts" || fail "vocal, 5.1 music ($f): $(grep vocal: "$W/log.txt")"
-        for c in 0 1; do within "vocal 100%, 5.1 music with the singer in the fronts ($f): channel $c" "$(vl "$W/v70.raw" 6 $c)" "$(vl "$W/v71.raw" 6 $c)" -0.2,1.5 8,11 10,13 -0.2,3; done
+        for c in 0 1; do within "vocal 100%, 5.1 music with the singer in the fronts ($f): channel $c" "$(vl "$W/v70.raw" 6 $c)" "$(vl "$W/v71.raw" 6 $c)" -0.2,1.5 7.5,10 6.5,9 -0.2,3; done
         within "vocal 100%, 5.1 music ($f): rears ducked" "$("$PY" -I "$W/lev.py" "$W/v70.raw" 6 4 1300 2200)" "$("$PY" -I "$W/lev.py" "$W/v71.raw" 6 4 1300 2200)" -14.5,-9 -14.5,-9
     }
 done
@@ -586,7 +586,7 @@ a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); print('%.4f' % max(
     "$PY" -I -c "import sys; sys.exit(not 0.85 < float(sys.argv[1]) < 0.8925)" "$r" && pass "vocal 200% on a loud voice: limited, peak $r" || fail "vocal limiter at 200%: peak $r"
 }
 run "$W/ve_mid.flac" "$W/vu0.raw" --mc-pcm --upmix && run "$W/ve_mid.flac" "$W/vu1.raw" --mc-pcm --upmix --vocal 100 && {
-    for c in 0 2; do within "vocal 100%, stereo upmixed to 5.1: channel $c" "$(vl "$W/vu0.raw" 6 $c)" "$(vl "$W/vu1.raw" 6 $c)" -0.3,1.5 8,11 10,13 -0.3,3; done
+    for c in 0 2; do within "vocal 100%, stereo upmixed to 5.1: channel $c" "$(vl "$W/vu0.raw" 6 $c)" "$(vl "$W/vu1.raw" 6 $c)" -0.3,1.5 7.5,10 6.5,9 -0.3,3; done
 }
 run "$W/ac3.mkv" "$W/vep.spdif" --no-upmix --vocal 100 && check_passthrough "vocal: ac3 passthrough untouched" "$W/vep.spdif" "$W/ac3.mkv" ac3
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.5] — 2026-12-21
+
+### Changed
+- **Windows: vocal enhancement sounds less bright.** The lift is spread over a wider, lower range: about +7 to +10 dB
+  from 500 Hz to 3 kHz at 100%, instead of a peak of +11.5 dB around 3 kHz. Voices gain body rather than edge; above
+  3 kHz the lift is about 4 dB smaller. The ducking of everything else is centred lower to match (1.2 kHz).
+
 ## [1.10.4] — 2026-12-21
 
 ### Changed

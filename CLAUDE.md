@@ -69,6 +69,9 @@ docs; this file is the context for continuing development.
   +16/+17 dB bells, -28 dB duck), `pc_player_set_vocal` 0..200, the Settings slider and `VocalAmountPct` 0..200; regress "vocal 200%"
   (+17.9 / +22.2 dB at 1 / 3 kHz; the limiter takes up to ~1 dB off the whole) and "300% held to 200%". The Bridge's copy is identical;
   it still clamps at 100%.
+  **1.10.5:** "quite bright" -> lift spread wider and lower: body bell 800 Hz Q 0.35 +7 dB, presence 2.3 kHz Q 0.7 +5.5 dB (were
+  1.1 kHz Q 0.55 +8, 3 kHz Q 0.9 +8.5), duck 1.2 kHz Q 0.3. At 100%: +8.9 dB at 1 kHz, +7.6 at 3 kHz (was +9.2 / +11.5); regress
+  windows moved with it.
   `pc_player_vocal_state` (-1 not running, 0 no voice, 1 centre, 2 fronts): the "Now:" line in Settings ▸ Vocals; badge " · VOCALS" (`VocalActive`).
   App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`. **While on, `passthrough` is 0** (`PlayerModel.Play`), and toggling it
   reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress "Vocal enhancement".
