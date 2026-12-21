@@ -1,0 +1,22 @@
+# Names the function at a crash address inside the published single-file exe (whose native part is .NET's
+# runtime host, with public symbols on Microsoft's symbol server). Branch disc-test only.
+name: Symbolize
+
+on:
+  push:
+    branches: [disc-test]
+    paths: ['.github/workflows/symbolize.yml']
+
+jobs:
+  symbolize:
+    runs-on: windows-2022
+    steps:
+      - name: Look up SurroundPlayer.exe+0x2203f9 in 1.10.1
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o SurroundPlayer.exe https://github.com/willpaulsmith-maker/SurroundPlayer/raw/releases/Windows/SurroundPlayer-1.10.1-windows-x64.exe
+          Get-Item SurroundPlayer.exe | Format-Table Name, Length
+          $cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+          if (-not (Test-Path $cdb)) { Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers' -Recurse -Filter cdb.exe | Select-Object -First 3 FullName; exit 1 }
+          New-Item -ItemType Directory -Force C:\sym | Out-Null
+          & $cdb -z "$PWD\SurroundPlayer.exe" -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols" -c "!sym noisy; .reload /f; lm v; ln SurroundPlayer+0x2203f9; u SurroundPlayer+0x2203f9-0x30 L20; q" 2>&1 | Select-Object -Last 90
