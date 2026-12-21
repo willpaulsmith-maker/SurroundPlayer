@@ -39,6 +39,17 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-ChildItem build\*.exe, .build\win-release\*.exe, .build\win-release\*.pdb -ErrorAction SilentlyContinue | Format-Table Name, Length
 
+      - name: A sound device (VB-CABLE), so the disc really plays
+        shell: pwsh
+        run: |
+          curl.exe -sSL -o vb.zip https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip
+          Expand-Archive vb.zip vb
+          $c = (Get-AuthenticodeSignature (Get-ChildItem vb -Filter *.sys | Select-Object -First 1).FullName).SignerCertificate
+          [IO.File]::WriteAllBytes("$PWD\vb.cer", $c.Export('Cert')); Import-Certificate -FilePath vb.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher | Out-Null
+          Start-Process .\vb\VBCABLE_Setup_x64.exe -ArgumentList '-i','-h' -Wait
+          Start-Service audiosrv -ErrorAction SilentlyContinue
+          Start-Sleep 5
+          Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
       - name: Open the test disc
         shell: pwsh
         run: |
@@ -84,7 +95,7 @@ jobs:
             for ($s = 0; $s -lt 40; $s++) { Start-Sleep 1; if ($p.HasExited) { $alive = $false; break } }
             if ($alive) { Write-Host "  still running after 40 s"; Stop-Process -Id $p.Id -Force; Start-Sleep 2 }
             else { Write-Host ("  EXITED after {0} s, code 0x{1:X8}" -f $s, $p.ExitCode) }
-            if (Test-Path "$data\debug.log") { Get-Content "$data\debug.log" | Select-String -NotMatch 'status:' | Select-Object -Last 40 }
+            if (Test-Path "$data\debug.log") { Get-Content "$data\debug.log" | Select-Object -Last 25 }
             if (Test-Path "$data\crash.log") { Write-Host "  crash.log:"; Get-Content "$data\crash.log" }
             if ($case.arg -eq 'DRIVE') { Dismount-DiskImage -ImagePath $iso | Out-Null }
             Get-Process SurroundPlayer -ErrorAction SilentlyContinue | Stop-Process -Force
