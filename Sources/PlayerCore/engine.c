@@ -16,6 +16,7 @@
 #include "pc_loudness.h"
 #include "pc_vocal.h"
 #include "pc_disc.h"
+#include "pc_trace.h"
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
@@ -368,6 +369,7 @@ static void copy_str(char *dst, int len, const char *src) {
 }
 
 PCPlayer *pc_player_create(void) {
+    pc_trace("engine: player created");   // also starts the trace (and its fault logging) when it's switched on
     av_log_set_level(AV_LOG_ERROR);
     PCPlayer *p = av_mallocz(sizeof(*p));
     pc_mutex_init(&p->lock);
@@ -1911,6 +1913,7 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
 static void close_internal(PCPlayer *p, int keep_out);
 
 int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int paused, char *err, int errlen) {
+    pc_trace("open: %s", path);
     close_internal(p, 1);
     memset(&p->info, 0, sizeof(p->info));
     p->cfg = *cfg;
@@ -1933,7 +1936,9 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         const char *q = path + strlen(PC_DISC_PREFIX);
         char *colon = strchr(q, ':');
         int index = atoi(q);
-        if (!colon || !(p->disc = pc_disc_open(colon + 1, index, err, errlen))) {
+        p->disc = colon ? pc_disc_open(colon + 1, index, err, errlen) : NULL;
+        pc_trace("open: disc title %d %s%s", index, p->disc ? "read" : "refused: ", p->disc ? "" : err);
+        if (!p->disc) {
             if (!colon) snprintf(err, errlen, "Bad disc address");
             free_cfg(&p->cfg);
             return -1;
@@ -1951,8 +1956,10 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         AVDictionary *o = NULL;
         av_dict_set(&o, "probesize", "50000000", 0);
         av_dict_set(&o, "analyzeduration", "10000000", 0);
+        pc_trace("open: demuxer");
         int r = avformat_open_input(&p->fmt, "", av_find_input_format(pc_disc_is_bluray(p->disc) ? "mpegts" : "mpeg"), &o);
         av_dict_free(&o);
+        pc_trace("open: demuxer %d, %d streams", r, r < 0 ? 0 : (int)p->fmt->nb_streams);
         if (r < 0) { snprintf(err, errlen, "Could not read the disc's video"); goto disc_fail; }
         // DVD subpictures usually start long after the probe: make their streams now, with the disc's palette
         for (int i = 0; i < pc_disc_sub_count(p->disc); i++) {
@@ -1974,11 +1981,13 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         return -1;
     }
     p->is_open = 1;
+    pc_trace("open: stream info");
     if (avformat_find_stream_info(p->fmt, NULL) < 0) {
         snprintf(err, errlen, "Could not read stream info");
         goto fail;
     }
     p->start_time = p->fmt->start_time != AV_NOPTS_VALUE ? p->fmt->start_time / (double)AV_TIME_BASE : 0;
+    pc_trace("open: %d streams", (int)p->fmt->nb_streams);
     if (p->disc) {
         // the timeline starts at 0 (disc_fix), the length and chapters are the disc's, languages too
         p->start_time = 0;
@@ -2045,11 +2054,14 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         p->fmt->streams[p->astream]->discard = AVDISCARD_DEFAULT;
         p->a_tb = p->fmt->streams[p->astream]->time_base;
         p->a_start = p->start_time;
+        pc_trace("open: audio (stream %d)", p->astream);
         if (setup_audio(p, err, errlen) < 0) goto fail;
+        pc_trace("open: audio ready");
     }
     if (p->vstream >= 0) {
         AVStream *st = p->fmt->streams[p->vstream];
         st->discard = AVDISCARD_DEFAULT;
+        pc_trace("open: video decoder (stream %d)", p->vstream);
         p->vb = pcvb_create();
         if (open_decoder(st, &p->vdec, p->vb) < 0 && open_decoder(st, &p->vdec, NULL) < 0) {
             if (p->astream < 0) { snprintf(err, errlen, "No decoder for video codec"); goto fail; }
@@ -2104,10 +2116,12 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
         if (pc_out_start(p->out) < 0) { snprintf(err, errlen, "Could not start the audio device"); goto fail_threads; }
     }
     p->threads_running = 1;
+    pc_trace("open: starting threads");
     pc_thread_create(&p->th_demux, demux_thread, p);
     if (p->astream >= 0) { pc_thread_create(&p->th_audio, audio_thread, p); p->have_audio_thread = 1; }
     if (p->vstream >= 0) { pc_thread_create(&p->th_video, video_thread, p); p->have_video_thread = 1; }
     pc_thread_create(&p->th_present, present_thread, p);
+    pc_trace("open: done");
     return 0;
 
 fail_threads:

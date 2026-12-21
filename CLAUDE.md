@@ -99,6 +99,17 @@ docs; this file is the context for continuing development.
     as CSS (`dvd_scrambled` -1 -> "Could not read the start of this title" at open; probe reports unprotected); CSS needs
     >= 2 scrambled A/V PES (or only scrambled ones) in the first 128 sectors. Test kit (not in the repo): dvdauthor DVDs, a
     python MPLS writer, `fuzz.c` over pc_disc.o. VLC decrypts CSS (libdvdcss), so "VLC plays it" doesn't mean unprotected.
+  - **1.10.2 (2026-12-21): still crashes on the user's PC** ("as soon as I play" a retail PAL DVD in drive E:, AMD GPU; WER:
+    c0000005 in SurroundPlayer.exe = singlefilehost at ProcessCLRException+0x639 next to EEPolicy::HandleFatalError, i.e. an access
+    violation .NET won't recover from; the app's SURROUND_DEBUG log ends at "play: open Disc in E: · title 1", so it is inside
+    pc_player_open). Not reproduced: the Windows runner (branch `disc-test`, workflow disc-test.yml: VB-CABLE, test DVDs as folder /
+    ISO / mounted drive letter, a film-like DVD with 3 audio + 2 subpicture tracks, subtitles on; WARP = software decode) plays them all.
+    Added `pc_trace.c/.h`: SURROUND_ENGINE_TRACE=<file> (the app sets `<debug name>-engine.txt` when SURROUND_DEBUG is on) logs open
+    steps (engine + pc_disc_open) and, on Windows, a first-chance vectored handler logs faults as module+offset with an
+    RtlVirtualUnwind backtrace. playercore is built with /Z7 /DEBUG:FULL; windows.yml uploads playercore.pdb/.dll as the
+    `playercore-symbols` artifact and copies them to releases/symbols/playercore-<ver>.* on publish. Symbolize the user's
+    singlefilehost addresses with cdb (srv* gives singlefilehost.pdb; workflow symbolize.yml on disc-test).
+    Full screen: H toggles `_barOff`; idle hide no longer stopped by the pointer resting on the bar (open menus / scrubbing defer it).
 
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);

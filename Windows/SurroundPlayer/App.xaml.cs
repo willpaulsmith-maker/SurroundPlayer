@@ -10,6 +10,20 @@ public partial class App : Application
 
     public App()
     {
+        // with the app's debug log on, the engine writes its own beside it (steps, and memory faults with their
+        // place), e.g. sp-debug.txt -> sp-debug-engine.txt; set before the engine DLL is first used
+        if (Environment.GetEnvironmentVariable("SURROUND_DEBUG") is { Length: > 1 } dbg &&
+            string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SURROUND_ENGINE_TRACE")))
+        {
+            try
+            {
+                string full = System.IO.Path.GetFullPath(dbg);
+                Environment.SetEnvironmentVariable("SURROUND_ENGINE_TRACE",
+                    System.IO.Path.Combine(System.IO.Path.GetDirectoryName(full) ?? ".",
+                                           System.IO.Path.GetFileNameWithoutExtension(full) + "-engine.txt"));
+            }
+            catch { }
+        }
         DebugTrace.Log($"app: start (pid {Environment.ProcessId})");
         InitializeComponent();
         DebugTrace.Log("app: xaml resources loaded");

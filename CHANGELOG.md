@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.10.2] — 2026-12-21
+
+### Added
+- **Windows: H hides the play bar in full screen** and keeps it hidden while the mouse moves (only the pointer comes
+  back); H again, or leaving full screen, brings it back. The bar also now fades after 3 seconds when the pointer is
+  resting on it, as it was right after clicking its own full-screen button; it stays up while one of its menus is
+  open or the position slider is being dragged, and a faded bar no longer catches clicks.
+- **Windows: an engine log for crash reports.** With the debug log switched on (`SURROUND_DEBUG=<file>`), the
+  playback engine writes its own steps beside it (`<name>-engine.txt`), and if a memory fault happens, where in the
+  engine it happened. Each published build keeps the engine's debug symbols to read those places.
+
+### Fixed
+- The DVD reader could spin forever at the end of a title whose last cells span more VOB files than it allowed for.
+
 ## [1.10.1] — 2026-12-21
 
 ### Fixed

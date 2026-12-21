@@ -31,6 +31,7 @@ public sealed partial class MainWindow : Window
     private readonly VideoRenderer? _renderer;
     private readonly DispatcherQueueTimer _hideTimer;
     private bool _fullScreen, _controlsHidden, _cursorHidden, _updatingSlider, _scrubbing;
+    private bool _barOff;   // full screen: the play bar kept out of the way (H), even when the mouse moves
     private string[] _terms = Array.Empty<string>();
     private List<Track>? _filtered;
     private Visualizer.VisualizerRenderer? _vis;
@@ -1058,6 +1059,7 @@ public sealed partial class MainWindow : Window
             case VirtualKey.S: Model.CycleSubtitleTrack(); break;
             case VirtualKey.U: Model.ToggleUpmix(); break;
             case VirtualKey.Escape when _fullScreen: ToggleFullScreen(); break;
+            case VirtualKey.H when _fullScreen: ToggleBar(); break;
             default: return;
         }
         e.Handled = true;
@@ -1079,8 +1081,17 @@ public sealed partial class MainWindow : Window
         ControlsBar.MaxWidth = _fullScreen ? 900 : double.PositiveInfinity;
         VisTitle.Margin = _fullScreen ? new Thickness(48, 48, 48, 160) : new Thickness(20);
         VisPresetPill.Margin = _fullScreen ? new Thickness(48) : new Thickness(20);
+        _barOff = false;
         if (_fullScreen) PokeControls();
         else { _hideTimer.Stop(); ShowControls(); }
+    }
+
+    /// H in full screen: hide the play bar now and keep it hidden while the mouse moves, or bring it back.
+    private void ToggleBar()
+    {
+        _barOff = !_barOff;
+        if (_barOff) HideControls();
+        else PokeControls();
     }
 
     private void Root_PointerMoved(object sender, PointerRoutedEventArgs e)
@@ -1090,27 +1101,36 @@ public sealed partial class MainWindow : Window
 
     private void ControlsBar_PointerEntered(object sender, PointerRoutedEventArgs e)
     {
-        if (_fullScreen) { ShowControls(); _hideTimer.Stop(); }
+        if (_fullScreen) PokeControls();
     }
 
-    /// Full screen: show the controls on mouse movement, hide them (and the cursor) after 3 s.
+    /// Full screen: show the controls on mouse movement, hide them (and the cursor) after 3 s without any, also
+    /// when the pointer rests on the bar (1.10.1 kept the bar up then, which it always was after clicking its own
+    /// full-screen button). With the bar off (H) only the cursor comes back.
     private void PokeControls()
     {
-        ShowControls();
+        if (_barOff) ShowCursor(); else ShowControls();
         _hideTimer.Stop();
         _hideTimer.Start();
     }
 
     private void ShowControls()
     {
-        if (_controlsHidden) { ControlsBar.Opacity = 1; _controlsHidden = false; }
+        if (_controlsHidden) { ControlsBar.Opacity = 1; ControlsBar.IsHitTestVisible = true; _controlsHidden = false; }
         ShowCursor();
     }
 
     private void HideControls()
     {
         if (!_fullScreen) return;
+        // not while the user is using the bar: dragging the position, or one of its menus open
+        if (!_barOff && (_scrubbing || (Root.XamlRoot != null && VisualTreeHelper.GetOpenPopupsForXamlRoot(Root.XamlRoot).Any(p => p.Child is not ToolTip))))
+        {
+            _hideTimer.Start();
+            return;
+        }
         ControlsBar.Opacity = 0;
+        ControlsBar.IsHitTestVisible = false;   // an invisible bar mustn't catch clicks; moving the mouse brings it back
         _controlsHidden = true;
         if (!_cursorHidden) { Native.ShowCursor(false); _cursorHidden = true; }
     }

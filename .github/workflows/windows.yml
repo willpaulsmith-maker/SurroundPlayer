@@ -124,6 +124,15 @@ jobs:
           path: build/*.exe
           if-no-files-found: error
 
+      # the engine's debug symbols: turn a crash address from a user's engine log into function and line
+      - uses: actions/upload-artifact@v4
+        with:
+          name: playercore-symbols
+          path: |
+            .build/win-release/playercore.dll
+            .build/win-release/playercore.pdb
+          if-no-files-found: warn
+
       # the PDF manual, printed by Edge (scripts/make_manual.ps1)
       - name: User manual
         shell: pwsh
@@ -174,6 +183,11 @@ jobs:
             git worktree add ../rel FETCH_HEAD
             python scripts/publish_releases.py ../rel "$exe" "$pdf" "Surround Player" "${{ github.server_url }}/${{ github.repository }}" "${{ github.sha }}"
             python scripts/publish_releases.py ../rel "$setup" "$pdf" "Surround Player" "${{ github.server_url }}/${{ github.repository }}" "${{ github.sha }}"
+            ver=$(basename "$exe" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+            if [ -f .build/win-release/playercore.pdb ]; then   # kept for reading crash addresses later
+              mkdir -p ../rel/symbols && cp .build/win-release/playercore.pdb "../rel/symbols/playercore-$ver.pdb" &&
+              cp .build/win-release/playercore.dll "../rel/symbols/playercore-$ver.dll"
+            fi
             (cd ../rel && git add -A && { git diff --cached --quiet || git commit -m "$(basename "$exe") from main ${GITHUB_SHA::7}"; } && git push origin HEAD:releases) && exit 0
             sleep $((attempt * 15))
           done

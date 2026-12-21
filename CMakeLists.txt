@@ -46,6 +46,7 @@ add_library(playercore_stub STATIC
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/pc_vocal.c"
     "${PC_DIR}/pc_disc.c"
+    "${PC_DIR}/pc_trace.c"
     "${PC_DIR}/platform/stub/audio_stub.c"
     "${PC_DIR}/platform/stub/video_stub.c")
 target_include_directories(playercore_stub PUBLIC "${PC_DIR}" "${PC_DIR}/include")
@@ -66,6 +67,7 @@ add_library(playercore_win STATIC
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/pc_vocal.c"
     "${PC_DIR}/pc_disc.c"
+    "${PC_DIR}/pc_trace.c"
     "${PC_DIR}/platform/windows/audio_wasapi.c"
     "${PC_DIR}/platform/windows/endpoint_volume.c"
     "${PC_DIR}/platform/windows/video_d3d11.c")
@@ -83,6 +85,7 @@ add_library(playercore SHARED
     "${PC_DIR}/pc_loudness.c"
     "${PC_DIR}/pc_vocal.c"
     "${PC_DIR}/pc_disc.c"
+    "${PC_DIR}/pc_trace.c"
     "${PC_DIR}/platform/windows/audio_wasapi.c"
     "${PC_DIR}/platform/windows/endpoint_volume.c"
     "${PC_DIR}/platform/windows/video_d3d11.c")
@@ -90,6 +93,9 @@ target_include_directories(playercore PRIVATE "${PC_DIR}" "${PC_DIR}/include")
 target_compile_definitions(playercore PRIVATE PC_BUILD_DLL _CRT_SECURE_NO_WARNINGS _WIN32_WINNT=0x0A00)
 target_compile_options(playercore PRIVATE ${PC_WARN})
 target_link_libraries(playercore PRIVATE ffmpeg ole32 avrt d3d11 dxgi)
+# debug information in a PDB beside the DLL (not in the app): turns a user's crash address into function and line
+target_compile_options(playercore PRIVATE /Z7)
+target_link_options(playercore PRIVATE /DEBUG:FULL /OPT:REF /OPT:ICF)
 
 # pctest: same driver as pcdump, on the real back-ends (devices / watch / play / dump)
 add_executable(pctest tools/pcdump.c)

@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "pc_platform.h"
+#include "pc_trace.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -691,7 +692,8 @@ int pc_disc_title(const char *root, int index, PCDiscTitle *out) {
 
 static void build_pieces(PCDisc *d) {
     // segments -> pieces of files, laid end to end
-    int cap = d->t.n_seg * 2 + 8;
+    // a cell can span any number of the title's VOB files (a whole film in one cell spans them all)
+    int cap = d->t.n_seg * (d->bluray ? 1 : d->n_files + 1) + 8;
     d->pc = av_calloc(cap, sizeof(Piece));
     int64_t v = 0;
     for (int k = 0; d->pc && k < d->t.n_seg; k++) {
@@ -795,17 +797,24 @@ PCDisc *pc_disc_open(const char *root, int index, char *err, int errlen) {
     char *top = NULL;
     find_root(root, &top);
     int ok = 0;
+    pc_trace("disc: open %s title %d (%s, %d titles, protection %d)", root, index,
+             info.type == PC_DISC_DVD ? "DVD" : "Blu-ray", info.titles, info.protection);
     if (info.type == PC_DISC_DVD) {
         Dvd v;
         if (dvd_load(&v, top) == 0 && dvd_title(&v, index, &d->t, &d->files, &d->file_size, &d->n_files) == 0 && d->t.n_seg > 0) {
+            pc_trace("disc: %d cells, %d VOB files, %.0f s", d->t.n_seg, d->n_files, d->t.duration);
+            for (int f = 0; f < d->n_files; f++) pc_trace("disc:   %s %lld bytes", d->files[f], (long long)d->file_size[f]);
             build_pieces(d);
+            pc_trace("disc: %d pieces, %lld bytes", d->n_pc, (long long)d->size);
             // each cell's starting timestamp, from its first navigation pack
             for (int k = 0; k < d->t.n_seg; k++) {
                 Seg *s = &d->t.seg[k];
                 int64_t at = 0, pts = dvd_nav_pts(d, s->first, s->last, &at);
                 s->pts0 = pts >= 0 ? pts : (k > 0 ? d->t.seg[k - 1].pts0 + (int64_t)(d->t.seg[k - 1].dur * 90000) : 0);
             }
+            pc_trace("disc: cell timestamps read");
             int scr = dvd_scrambled(d);
+            pc_trace("disc: scrambled %d", scr);
             if (scr > 0) snprintf(err, errlen, "This DVD is copy-protected (CSS). Copy it with MakeMKV first.");
             else if (scr < 0) snprintf(err, errlen, "Could not read the start of this title: the disc may be dirty or "
                                                     "scratched. Clean it and try again, or try another title.");
@@ -950,10 +959,16 @@ static int piece_at(const PCDisc *d, int64_t pos) {
 int pc_disc_read(void *opaque, uint8_t *buf, int n) {
     PCDisc *d = opaque;
     int done = 0;
-    while (done < n && d->pos < d->size) {
+    while (done < n && d->pos < d->size && d->n_pc > 0) {
         const Piece *p = &d->pc[piece_at(d, d->pos)];
         int64_t in = d->pos - p->vstart, left = p->len - in;
-        if (left <= 0) { d->pos = p->vstart + p->len; continue; }
+        if (in < 0) break;                       // can't happen: pieces start at 0 and are laid end to end
+        if (left <= 0) {                         // a gap after this piece: on to the next one, or the end
+            int64_t next = p - d->pc + 1 < d->n_pc ? p[1].vstart : d->size;
+            if (next <= d->pos) break;
+            d->pos = next;
+            continue;
+        }
         if (d->io_file != p->file) {
             if (d->io) avio_closep(&d->io);
             if (avio_open2(&d->io, d->files[p->file], AVIO_FLAG_READ, NULL, NULL) < 0) { d->io_file = -1; break; }
