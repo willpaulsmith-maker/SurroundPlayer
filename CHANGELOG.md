@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.3] — 2026-12-21
+
+### Fixed
+- **Windows: playing a DVD from a disc drive crashed the player** when the drive had spun down. The drive answers
+  "not ready" for a moment, and the player then carried on without knowing where the disc's files were. It now waits
+  up to 8 seconds for the drive, and if the disc still can't be read it says so instead. Found with the engine log
+  added in 1.10.2.
+
 ## [1.10.2] — 2026-12-21
 
 ### Added

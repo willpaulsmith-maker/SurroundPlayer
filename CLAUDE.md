@@ -110,6 +110,12 @@ docs; this file is the context for continuing development.
     `playercore-symbols` artifact and copies them to releases/symbols/playercore-<ver>.* on publish. Symbolize the user's
     singlefilehost addresses with cdb (srv* gives singlefilehost.pdb; workflow symbolize.yml on disc-test).
     Full screen: H toggles `_barOff`; idle hide no longer stopped by the pointer resting on the bar (open menus / scrubbing defer it).
+  - **1.10.3 (2026-12-21): the crash, found** from the user's 1.10.2 engine log + releases/symbols PDB (`llvm-symbolizer
+    --obj=playercore.dll --relative-address <off>` with the .pdb beside it works here): strlen(NULL) in `join` from `pc_disc_open`
+    -> `dvd_load(&v, top)`. pc_disc_open re-ran `find_root` (drive E:, spun down 8 s after start: not ready) and got NONE/NULL while
+    the cached probe still said DVD. Now `find_root_patient` (16 x 500 ms) in cache_fill and pc_disc_open, pc_disc_open refuses
+    with "The disc can't be read just now" when the type differs or top is NULL, `join`/`dvd_load` reject NULL. Test: probe a
+    folder, rename it away, open (message after 8 s, no fault), rename back (opens).
 
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);

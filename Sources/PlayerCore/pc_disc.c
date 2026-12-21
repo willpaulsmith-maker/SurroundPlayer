@@ -73,6 +73,7 @@ static uint32_t be32(const uint8_t *p) { return (uint32_t)p[0] << 24 | p[1] << 1
 static unsigned be16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 
 static char *join(const char *a, const char *b) {
+    if (!a || !b) return NULL;   // 1.10.2 crashed here: a disc folder that wasn't found any more (drive not ready)
     size_t n = strlen(a);
     int sep = n > 0 && a[n - 1] != '/' && a[n - 1] != '\\';
     char *s = av_malloc(n + strlen(b) + 2);
@@ -217,6 +218,17 @@ static int find_root(const char *root, char **top) {
     return type;
 }
 
+// find_root, retried for up to 8 s while nothing is found: an optical drive that has spun down (or just been given a
+// disc) answers "not ready" at first instead of waiting. A folder or an ISO answers at once either way.
+static int find_root_patient(const char *root, char **top) {
+    int type = find_root(root, top);
+    for (int k = 0; type == PC_DISC_NONE && k < 16; k++) {
+        pc_sleep_us(500000);
+        type = find_root(root, top);
+    }
+    return type;
+}
+
 // ---------------------------------------------------------------- DVD
 
 static double bcd(uint8_t x) { return (x >> 4) * 10 + (x & 15); }
@@ -233,6 +245,7 @@ typedef struct {
 
 static int dvd_load(Dvd *v, const char *top) {
     memset(v, 0, sizeof(*v));
+    if (!top) return -1;
     snprintf(v->top, sizeof(v->top), "%s", top);
     char *p = join(top, "VIDEO_TS/VIDEO_TS.IFO");
     v->vmg = p ? slurp(p, 4 << 20, &v->vmg_len) : NULL;
@@ -595,7 +608,7 @@ static int cache_fill(const char *root) {
     cache_clear();
     snprintf(cache.root, sizeof(cache.root), "%s", root);
     char *top = NULL;
-    int type = find_root(root, &top);
+    int type = find_root_patient(root, &top);
     if (type == PC_DISC_DVD) {
         Dvd v;
         if (dvd_load(&v, top) == 0) {
@@ -795,8 +808,17 @@ PCDisc *pc_disc_open(const char *root, int index, char *err, int errlen) {
     PCDisc *d = av_mallocz(sizeof(PCDisc));
     if (!d) return NULL;
     char *top = NULL;
-    find_root(root, &top);
+    // looked up again (the probe's answer may be from a while ago): the drive may have spun down since
+    int now = find_root_patient(root, &top);
     int ok = 0;
+    if (now != info.type || !top) {
+        pc_trace("disc: %s not found again (type %d)", root, now);
+        snprintf(err, errlen, "The disc can't be read just now: wait for the drive to settle and try again, or "
+                              "check that the disc is clean");
+        av_free(top);
+        av_free(d);
+        return NULL;
+    }
     pc_trace("disc: open %s title %d (%s, %d titles, protection %d)", root, index,
              info.type == PC_DISC_DVD ? "DVD" : "Blu-ray", info.titles, info.protection);
     if (info.type == PC_DISC_DVD) {
