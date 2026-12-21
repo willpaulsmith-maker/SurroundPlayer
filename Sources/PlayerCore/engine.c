@@ -291,6 +291,7 @@ struct PCPlayer {
     PCVocal *vocal;         // vocal enhancement (audio thread); not in passthrough
     _Atomic int voc_pm;     // its amount in 1/1000 (0 = off), pc_player_set_vocal
     _Atomic int voc_where;  // pc_vocal_where after the last chunk, for pc_player_vocal_state
+    _Atomic int voc_duck;   // turn the rest down under the voice (1, the default), pc_player_set_vocal_duck
     _Atomic int vol_mdb;    // the followed volume in milli-dB (<= -96000 = silent), pc_player_set_volume
     _Atomic int vol_pcm_hw; // the device applies its volume to exclusive PCM by itself
     float vol_now;          // audio thread: the linear volume reached (NAN: start at the target)
@@ -383,6 +384,7 @@ PCPlayer *pc_player_create(void) {
     p->loud_gen_seen = -1;
     p->pre_now = 1.0f;
     p->vol_now = NAN;
+    atomic_store(&p->voc_duck, 1);
     p->tap = av_calloc(TAP_FRAMES * 2, sizeof(float));
     p->astream = p->vstream = -1;
     p->cur_sub = p->sub_last_track = -1;
@@ -796,6 +798,7 @@ static void vocal_run(PCPlayer *p, uint8_t **d, int n, double amount) {
 
 static void vocal_apply(PCPlayer *p, uint8_t **d, int n) {
     if (!p->vocal) return;
+    pc_vocal_set_duck(p->vocal, atomic_load(&p->voc_duck));
     vocal_run(p, d, n, atomic_load(&p->voc_pm) / 1000.0);
     atomic_store(&p->voc_where, pc_vocal_where(p->vocal));
 }
@@ -2304,6 +2307,10 @@ void pc_player_set_vocal(PCPlayer *p, float percent) {
     if (!(percent > 0)) percent = 0;
     if (percent > 200) percent = 200;   // 100% = the original strength; up to twice its dB
     atomic_store(&p->voc_pm, (int)lrintf(percent * 10.0f));
+}
+
+void pc_player_set_vocal_duck(PCPlayer *p, int on) {
+    if (p) atomic_store(&p->voc_duck, on ? 1 : 0);
 }
 
 int pc_player_vocal_state(PCPlayer *p) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.10.6] — 2026-12-21
+
+### Added
+- **Windows: vocal enhancement without the ducking.** Settings ▸ Vocals has a new tick box, "Turn other sounds down
+  while someone speaks or sings" (on by default, as before). Untick it to keep only the lift on voices, with the music
+  and effects around them left as they are. It changes smoothly while playing.
+
 ## [1.10.5] — 2026-12-21
 
 ### Changed

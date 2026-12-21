@@ -259,6 +259,7 @@ public sealed class SettingsDialog : ContentDialog
     private readonly CheckBox _loudKeep = new() { Content = "Keep level (limit peaks instead of lowering the volume)" };
     private readonly ComboBox _loudTreble = new() { Header = "Above 12.5 kHz", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _vocalOn = new() { Content = "Vocal enhancement" };
+    private readonly CheckBox _vocalDuck = new() { Content = "Turn other sounds down while someone speaks or sings" };
     private readonly TextBlock _vocalNow = new() { TextWrapping = TextWrapping.Wrap, MinHeight = 20 };   // what it is doing right now
     private readonly CheckBox _vinylOn = new() { Content = "Vinyl feel" };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _loudSliders = new();
@@ -295,10 +296,13 @@ public sealed class SettingsDialog : ContentDialog
         _loud.Children.RemoveAt(_loud.Children.Count - 1);
         voc.Children.Add(_vocalOn);
         voc.Children.Add(vocRow);
+        voc.Children.Add(_vocalDuck);
         voc.Children.Add(_vocalNow);
         _vocalOn.Click += (_, _) => { if (!_loading) _m.Vocal = _vocalOn.IsChecked == true; };
+        _vocalDuck.Click += (_, _) => { if (!_loading) _m.VocalDuck = _vocalDuck.IsChecked == true; };
+        ToolTipService.SetToolTip(_vocalDuck, "Off: voices are only lifted, and the music and effects around them stay as they are.");
         voc.Children.Add(Note(
-            "Brings voices forward: lifts them, and turns the rest down in the same range while someone speaks or sings. 0% does nothing. " +
+            "Brings voices forward: lifts them, and (if ticked) turns the rest down in the same range while someone speaks or sings. 0% does nothing. " +
             "It looks for the voice in the centre channel, where films put the dialogue, and in the middle between the front speakers, where most " +
             "music has the singer; a snare or a solo there comes up too. While it's on, Dolby Digital and DTS tracks are decoded and re-encoded instead of " +
             "passing through untouched. If loud passages sound squeezed, lower Pre-gain under Loudness."));
@@ -410,6 +414,7 @@ public sealed class SettingsDialog : ContentDialog
         _loudTreble.SelectedIndex = _m.LoudTrebleMode;
         _vinylOn.IsChecked = _m.Vinyl;
         _vocalOn.IsChecked = _m.Vocal;
+        _vocalDuck.IsChecked = _m.VocalDuck;
         foreach (var (slider, label, get, format) in _loudSliders)
         {
             slider.Value = get();

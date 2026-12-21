@@ -72,6 +72,10 @@ docs; this file is the context for continuing development.
   **1.10.5:** "quite bright" -> lift spread wider and lower: body bell 800 Hz Q 0.35 +7 dB, presence 2.3 kHz Q 0.7 +5.5 dB (were
   1.1 kHz Q 0.55 +8, 3 kHz Q 0.9 +8.5), duck 1.2 kHz Q 0.3. At 100%: +8.9 dB at 1 kHz, +7.6 at 3 kHz (was +9.2 / +11.5); regress
   windows moved with it.
+  **1.10.6:** ducking switch: `pc_vocal_set_duck(v, on)` (ramps `dk` like the amount; scales every `cut` term, not the detection),
+  `pc_player_set_vocal_duck` (atomic `voc_duck`, default 1), `pcdump --vocal-no-duck`, app `VocalDuck` / key `vocalDuck` (default
+  true) / Settings tick box under Amount; regress "no duck" (centre lift unchanged, other channels 0.00 dB). Bridge copy identical
+  (never calls it, so it keeps ducking).
   `pc_player_vocal_state` (-1 not running, 0 no voice, 1 centre, 2 fronts): the "Now:" line in Settings ▸ Vocals; badge " · VOCALS" (`VocalActive`).
   App: `Vocal`, `VocalAmountPct`, keys `vocalEnabled`, `vocalAmountPct`. **While on, `passthrough` is 0** (`PlayerModel.Play`), and toggling it
   reopens a passed-through track. `pcdump --vocal PCT [--vocal-toggle-ms N]`; regress "Vocal enhancement".

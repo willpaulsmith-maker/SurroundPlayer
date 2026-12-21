@@ -240,6 +240,8 @@ PC_API void pc_player_set_pregain(PCPlayer *p, float db);
 // is one, else in what left and right have in common, and turns the rest down by up to 8 dB in the same range. After the pre-gain, before the upmix; passthrough is untouched.
 // Live, ramped, no latency; a limiter keeps the peaks under -1 dBFS. (pc_vocal.c)
 PC_API void pc_player_set_vocal(PCPlayer *p, float percent);
+// Vocal enhancement: also turn the rest down while there is a voice (1, the default), or only lift the voice (0). Live.
+PC_API void pc_player_set_vocal_duck(PCPlayer *p, int on);
 // What it is doing: -1 not running (off, 0 %, nothing open, or passthrough), 0 no voice found right now, 1 a voice in the
 // centre channel, 2 a voice in the middle of front left and right. (As decoded: up to ~0.5 s ahead of what is heard.)
 PC_API int pc_player_vocal_state(PCPlayer *p);

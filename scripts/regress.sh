@@ -551,6 +551,12 @@ for m in --mc-pcm "--dts --no-passthrough" "--no-passthrough"; do
             "$("$PY" -I "$W/lev.py" "$W/v61.raw" 6 $c 1300 2200)" -14.5,-9 -14.5,-9; done
     }
 done
+# the ducking switched off: the same lift, the rest left as it is
+run "$W/ve_51.flac" "$W/v60.raw" --mc-pcm --no-upmix && run "$W/ve_51.flac" "$W/v62.raw" --mc-pcm --no-upmix --vocal 100 --vocal-no-duck && {
+    within "vocal 100%, no duck: centre lifted as with it" "$(vl "$W/v60.raw" 6 2)" "$(vl "$W/v62.raw" 6 2)" -0.2,1.5 7.5,10 6.5,9 -0.2,3
+    for c in 0 4; do within "vocal 100%, no duck: channel $c left as it is" "$("$PY" -I "$W/lev.py" "$W/v60.raw" 6 $c 1300 2200)" \
+        "$("$PY" -I "$W/lev.py" "$W/v62.raw" 6 $c 1300 2200)" -0.3,0.3 -0.3,0.3; done
+}
 for f in f b; do
     run "$W/ve_51$f.flac" "$W/v70.raw" --mc-pcm --no-upmix && run "$W/ve_51$f.flac" "$W/v71.raw" --mc-pcm --no-upmix --vocal 100 && {
         grep -q "vocal: voice in the middle of the fronts" "$W/log.txt" && pass "vocal, 5.1 music ($f): found in the fronts" || fail "vocal, 5.1 music ($f): $(grep vocal: "$W/log.txt")"

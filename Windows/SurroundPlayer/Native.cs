@@ -147,6 +147,7 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_loudness(IntPtr p, ref PCLoudness l);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_pregain(IntPtr p, float db);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_vocal(IntPtr p, float percent);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_vocal_duck(IntPtr p, int on);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_volume(IntPtr p, float db, int pcmHw);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     private static extern int pc_win_device_volume([MarshalAs(UnmanagedType.LPUTF8Str)] string uid, out float db, out int muted, out int hardware);

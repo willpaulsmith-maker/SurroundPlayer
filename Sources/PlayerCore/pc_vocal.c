@@ -5,6 +5,7 @@
 //    (Up to 1.10.4 it peaked at +11.5 dB at 3 kHz, which the user found bright; 1.10.5 spreads it wider and lower.) The amount goes to 200% (twice the dB:
 //    the duck to 28 dB), asked for by the user (Player 1.10.4).
 //  - The duck: while there is a voice, everything else is turned down in the same range, by up to 14 dB at 100%.
+//    It can be switched off (pc_vocal_set_duck, Player 1.10.5): then only the lift; the switch ramps like the amount.
 //  - Where the voice is: the front centre if there is one (film dialogue), and what front left and right have in common,
 //    (L+R)/2. Multichannel music often has the singer there, with little or nothing in the centre (1.9.1 only looked at the
 //    centre, and did nothing on such mixes). With a centre, (L+R)/2 counts as voice when the centre is much weaker, or
@@ -63,6 +64,8 @@ struct PCVocal {
     double env, rel;
     int hold, hold_n;
     int ch; unsigned long long mask;
+    int duck_off;            // pc_vocal_set_duck(v, 0)
+    double dk;               // the duck's share reached, 0..1 (< 0 = start at the target)
 };
 
 static void bell(Coef *c, double rate, double hz, double q, double db) {
@@ -110,7 +113,9 @@ static void clear(PCVocal *v) {
     v->hold = 0;
 }
 
-void pc_vocal_reset(PCVocal *v) { clear(v); v->now = -1; v->coef_for = -1; }
+void pc_vocal_reset(PCVocal *v) { clear(v); v->now = -1; v->coef_for = -1; v->dk = -1; }
+
+void pc_vocal_set_duck(PCVocal *v, int on) { if (v) v->duck_off = !on; }
 
 static int index_of(unsigned long long mask, unsigned long long bit) {
     int i = 0;
@@ -151,9 +156,14 @@ void pc_vocal_process(PCVocal *v, void **d, int n, int ch, int fmt, unsigned lon
     if (centre < 0 && !fronts) return;   // nowhere to look for a voice
 
     int lfe = (mask & SP_LFE) ? index_of(mask, SP_LFE) : -1;
+    double dk_want = v->duck_off ? 0 : 1;
+    if (v->dk < 0) v->dk = dk_want;
     for (int at = 0; at < n; at += BLOCK) {
         int end = at + BLOCK < n ? at + BLOCK : n;
         double step = (end - at) / (RAMP_S * v->rate);
+        if (v->dk < dk_want) v->dk = v->dk + step < dk_want ? v->dk + step : dk_want;
+        else if (v->dk > dk_want) v->dk = v->dk - step > dk_want ? v->dk - step : dk_want;
+        const double dk = v->dk;
         if (v->now < amount) v->now = v->now + step < amount ? v->now + step : amount;
         else if (v->now > amount) v->now = v->now - step > amount ? v->now - step : amount;
         if (v->now != v->coef_for) {
@@ -206,11 +216,11 @@ void pc_vocal_process(PCVocal *v, void **d, int n, int ch, int fmt, unsigned lon
             if (centre >= 0) y[centre] = c + add_c;
             if (fronts) {
                 // (in stereo the lift follows the steering at once; beside a centre, smoothly)
-                double dm = (centre >= 0 ? v->wm : pm) * add_m + (v->wd > v->wm ? v->wd - v->wm : 0) * cut_m, ds = v->wd * cut_s;
+                double dm = (centre >= 0 ? v->wm : pm) * add_m + (v->wd > v->wm ? v->wd - v->wm : 0) * dk * cut_m, ds = v->wd * dk * cut_s;
                 y[0] += dm + ds;
                 y[1] += dm - ds;
             }
-            for (int k = 0; k < m; k++) y[k] += v->wd * cut[k];
+            for (int k = 0; k < m; k++) y[k] += v->wd * dk * cut[k];
             // the peak of all channels, then one gain for all of them
             for (int k = 0; k < m; k++) if (fabs(y[k]) > pk) pk = fabs(y[k]);
             double g = 1;
