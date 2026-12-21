@@ -50,6 +50,32 @@ jobs:
           Start-Service audiosrv -ErrorAction SilentlyContinue
           Start-Sleep 5
           Get-CimInstance Win32_SoundDevice | Format-Table Name, Status
+      - name: Transcoded Dolby Digital / DTS dumps from the Windows engine
+        shell: pwsh
+        run: |
+          $pd = '.build\win-release\pcdump.exe'
+          $o = "$env:RUNNER_TEMP\dumps-ac3"; New-Item -ItemType Directory -Force $o | Out-Null
+          $film = (Resolve-Path testdisc\FILM).Path
+          $jobs = @(
+            @('film.mp4', 'testdisc\vocal\film.mp4', ''),
+            @('film-vocal200', 'testdisc\vocal\film.mp4', '--vocal 200 --vocal-no-duck'),
+            @('film-vocal100', 'testdisc\vocal\film.mp4', '--vocal 100'),
+            @('m51', 'testdisc\vocal\m51.flac', '--no-passthrough'),
+            @('m51-vocal', 'testdisc\vocal\m51.flac', '--no-passthrough --vocal 100'),
+            @('music-upmix', 'testdisc\vocal\music.flac', '--upmix'),
+            @('music-upmix-vocal', 'testdisc\vocal\music.flac', '--upmix --vocal 100'),
+            @('dvd', "pcdisc:0:$film", ''),
+            @('dvd-vocal', "pcdisc:0:$film", '--vocal 100'),
+            @('dvd-dts-vocal', "pcdisc:0:$film", '--dts --vocal 100'))
+          foreach ($j in $jobs) {
+            $extra = if ($j[2]) { $j[2] -split ' ' } else { @() }
+            & $pd $j[1] "$o\$($j[0]).spdif" @extra 2>&1 | Select-Object -Last 3
+            Write-Host "$($j[0]): exit $LASTEXITCODE, $((Get-Item "$o\$($j[0]).spdif" -ErrorAction SilentlyContinue).Length) bytes"
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ac3-dumps
+          path: ${{ runner.temp }}/dumps-ac3
       - name: Vocal enhancement on Windows (engine dump + the app)
         shell: pwsh
         run: |
