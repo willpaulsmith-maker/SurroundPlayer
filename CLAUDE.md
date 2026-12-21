@@ -91,6 +91,14 @@ docs; this file is the context for continuing development.
   we mounted it, labels, optical drives), `PlayerModel.Discs.cs` (`CurrentDisc`, `PlayDiscTitle`, `MountThenPlay`), `Expand` (disc
   folders / ISOs = one item each, not their VOB/M2TS), Disc button + Title button in MainWindow. Deinterlace: `PCFrameInfo.interlaced`
   (AV_FRAME_FLAG_INTERLACED), a 1-2-1 vertical blend in VideoRenderer's shaders (cbuffer 80 bytes).
+  - **1.10.1 (2026-12-21):** the user reported "encrypted" for DVDs VLC plays, then a crash (no crash.log = native). Fuzzing the
+    IFO / MPLS parsers under ASan (random byte changes + truncation, probe/title/open/read of every title) found out-of-bounds
+    reads: the chapter loop re-read a PGC offset the first loop had rejected, unchecked PGCI / PTT tables, MPLS item and STN
+    entry lengths, 32-bit wraps of the playlist/mark offsets. All bounded now; 9,000 DVD + 6,000 BD fuzz runs clean. CSS:
+    a failed read is retried for 4 s (`dvd_sector_patient`: drives answer "not ready" while spinning up) and no longer counts
+    as CSS (`dvd_scrambled` -1 -> "Could not read the start of this title" at open; probe reports unprotected); CSS needs
+    >= 2 scrambled A/V PES (or only scrambled ones) in the first 128 sectors. Test kit (not in the repo): dvdauthor DVDs, a
+    python MPLS writer, `fuzz.c` over pc_disc.o. VLC decrypts CSS (libdvdcss), so "VLC plays it" doesn't mean unprotected.
 
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);

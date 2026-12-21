@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.10.1] — 2026-12-21
+
+### Fixed
+- **Windows: some DVDs crashed the player.** Damaged entries in a disc's title tables (which many shop-bought DVDs carry
+  on purpose, as copy protection against rippers) made the disc reader read past the end of the table, which ended the
+  player without a crash log. Every table entry is now checked before it is used, on DVDs and Blu-rays alike (tested
+  against thousands of deliberately corrupted copies).
+- **Windows: DVDs called copy-protected when they weren't read in time.** A drive that has just been given a disc, or
+  has spun down, can answer "not ready"; the player took any failed read for copy protection. It now retries for up to
+  4 seconds, and a title it still can't read gets its own message (the disc may be dirty or scratched) instead of the
+  copy-protection one. Only sound and picture data that is actually scrambled counts as copy protection.
+
 ## [1.10.0] — 2026-12-20
 
 ### Added

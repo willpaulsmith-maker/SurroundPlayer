@@ -279,11 +279,11 @@ static int dvd_title(Dvd *v, int i, Title *t, char ***files, int64_t **sizes, in
     t->sub_h = ((be16(ifo + 0x200) >> 12) & 3) == 1 ? 576 : 480;   // PAL : NTSC
     // the title's chapters (part of title: program chain + program)
     int n_srpt = be16(ifo + ptt);
-    if (ttn < 1 || ttn > n_srpt) goto done;
+    if (ttn < 1 || ttn > n_srpt || ptt + 8 + 4 * (int64_t)n_srpt > len) goto done;
     uint32_t a = be32(ifo + ptt + 8 + 4 * (ttn - 1));
     uint32_t b = ttn < n_srpt ? be32(ifo + ptt + 8 + 4 * ttn) : be32(ifo + ptt + 4) + 1;
-    int n_ptt = (int)(b - a) / 4;
-    if (n_ptt <= 0 || ptt + b > len) goto done;
+    int n_ptt = b > a ? (int)((b - a) / 4) : 0;
+    if (n_ptt <= 0 || a < 8 || ptt + (int64_t)b > len) goto done;
     const uint8_t *pt = ifo + ptt + a;
     // program chains in the order the chapters first use them
     int pgcs[64], n_pgc = 0;
@@ -296,6 +296,7 @@ static int dvd_title(Dvd *v, int i, Title *t, char ***files, int64_t **sizes, in
     t->chap = av_calloc(n_ptt + 1, sizeof(double));
     if (!t->seg || !t->chap) goto done;
     int n_pgci = be16(ifo + pgcit);
+    if (pgcit + 8 + 8 * (int64_t)n_pgci > len) n_pgci = (int)((len - pgcit - 8) / 8);
     double tt = 0;
     double pgc_t0[64];
     for (int j = 0; j < n_pgc; j++) {
@@ -337,7 +338,7 @@ static int dvd_title(Dvd *v, int i, Title *t, char ***files, int64_t **sizes, in
             for (int k = 0; k < 16; k++) t->palette[k] = ycc_rgb(be32(pgc + 0xA4 + 4 * k));
             t->has_palette = 1;
         }
-        if (!cpo || po + cpo + 24 * n_cells > len) continue;
+        if (!cpo || po + cpo + 24 * (int64_t)n_cells > len) continue;
         for (int c = 0; c < n_cells && t->n_seg < MAXSEG; c++) {
             const uint8_t *cell = pgc + cpo + 24 * c;
             int mode = cell[0] >> 6, type = (cell[0] >> 4) & 3;
@@ -357,12 +358,13 @@ static int dvd_title(Dvd *v, int i, Title *t, char ***files, int64_t **sizes, in
         while (j < n_pgc && pgcs[j] != pg) j++;
         if (j == n_pgc || pg < 1 || pg > n_pgci) continue;
         int64_t po = pgcit + be32(ifo + pgcit + 8 + 8 * (pg - 1) + 4);
+        if (po + 0xEC > len) continue;
         const uint8_t *pgc = ifo + po;
         int pmo = be16(pgc + 0xE6), cpo = be16(pgc + 0xE8);
-        if (!pmo || pgn < 1 || pgn > pgc[2]) continue;
+        if (!pmo || pgn < 1 || pgn > pgc[2] || po + pmo + pgn > len) continue;
         int entry = pgc[pmo + pgn - 1];
         double ct = pgc_t0[j];
-        for (int c = 0; c < entry - 1 && c < pgc[3]; c++) {
+        for (int c = 0; c < entry - 1 && c < pgc[3] && po + cpo + 24 * (int64_t)(c + 1) <= len; c++) {
             const uint8_t *cell = pgc + cpo + 24 * c;
             if (((cell[0] >> 4) & 3) == 1 && (cell[0] >> 6) > 1) continue;
             ct += dvd_time(cell + 4);
@@ -410,7 +412,7 @@ static int bd_playlist(const char *top, const char *name, Title *t, Item **items
     t->number = atoi(name);
     t->angles = 1;
     uint32_t pl = be32(b + 8), mk = be32(b + 12);
-    if (pl + 10 > (uint32_t)len) goto done;
+    if ((int64_t)pl + 10 > len) goto done;
     int n = be16(b + pl + 6);
     if (n <= 0 || n > MAXSEG) goto done;
     Item *it = av_calloc(n, sizeof(Item));
@@ -421,6 +423,8 @@ static int bd_playlist(const char *top, const char *name, Title *t, Item **items
     for (int i = 0; i < n; i++) {
         if (o + 36 > (uint32_t)len) { av_free(it); goto done; }
         unsigned ilen = be16(b + o);
+        if (ilen < 34 || o + 2 + ilen > (uint32_t)len) { av_free(it); goto done; }   // an item past the file's end
+        const uint32_t end = o + 2 + ilen;
         memcpy(it[i].clip, b + o + 2, 5);
         it[i].in = be32(b + o + 14);
         it[i].out = be32(b + o + 18);
@@ -428,14 +432,17 @@ static int bd_playlist(const char *top, const char *name, Title *t, Item **items
             // the stream table: video PID, audio and subtitle PIDs with languages
             uint32_t q = o + 34;
             if (b[o + 12] & 0x10) q += 2 + 10 * (b[o + 34] > 0 ? b[o + 34] - 1 : 0);   // multi-angle
-            if (q + 16 <= o + 2 + ilen) {
+            if (q + 16 <= end) {
                 int nv = b[q + 4], na = b[q + 5], npg = b[q + 6], nig = b[q + 7];
                 uint32_t e = q + 16;
-                for (int k = 0; k < nv + na + npg + nig && e + 2 < o + 2 + ilen; k++) {
+                for (int k = 0; k < nv + na + npg + nig && e + 2 < end; k++) {
                     int el = b[e], type = b[e + 1];
-                    int pid = type == 1 ? (int)be16(b + e + 2) : type == 2 ? (int)be16(b + e + 4) : (int)be16(b + e + 3);
                     uint32_t a = e + 1 + el;
+                    // the entry (at least 6 bytes for its PID) and its attributes (at least 6 for a language) inside the item
+                    if (el < 5 || a + 1 >= end || a + 1 + b[a] > end || b[a] < 1) break;
+                    int pid = type == 1 ? (int)be16(b + e + 2) : type == 2 ? (int)be16(b + e + 4) : (int)be16(b + e + 3);
                     int al = b[a], coding = b[a + 1];
+                    if (al < 5 && ((k >= nv && k < nv + na) || (k >= nv + na && k < nv + na + npg))) { e = a + 1 + al; continue; }
                     char l[4] = "";
                     if (k >= nv && k < nv + na) { lang_from(l, b + a + 3, 3); t->n_audio++; }
                     else if (k >= nv + na && k < nv + na + npg) { lang_from(l, b + a + (coding == 0x92 ? 3 : 2), 3); t->n_subs++; }
@@ -457,10 +464,10 @@ static int bd_playlist(const char *top, const char *name, Title *t, Item **items
     }
     t->n_seg = n;
     // chapters: entry marks
-    if (mk && mk + 6 <= (uint32_t)len) {
+    if (mk && (int64_t)mk + 6 <= len) {
         int nm = be16(b + mk + 4);
         t->chap = av_calloc(nm + 1, sizeof(double));
-        for (int k = 0; t->chap && k < nm && mk + 6 + 14 * (k + 1) <= (uint32_t)len; k++) {
+        for (int k = 0; t->chap && k < nm && (int64_t)mk + 6 + 14 * (k + 1) <= len; k++) {
             const uint8_t *m = b + mk + 6 + 14 * k;
             int item = be16(m + 2);
             if (m[1] != 1 || item >= n) continue;
@@ -735,21 +742,37 @@ static int64_t dvd_nav_pts(PCDisc *d, int64_t sector, int64_t limit, int64_t *at
     return -1;
 }
 
-// DVD CSS: a scrambled PES packet among the first sectors of the title (or a sector the drive won't read).
+// One sector, retried for up to 4 s: a drive that has just been given a disc, or has spun down, can report
+// "not ready" instead of waiting (1.10.0 took that for copy protection).
+static int dvd_sector_patient(PCDisc *d, int64_t sector, uint8_t *buf) {
+    for (int k = 0; k < 8; k++) {
+        if (dvd_sector(d, sector, buf) == 0) return 0;
+        pc_sleep_us(500000);
+    }
+    return -1;
+}
+
+// DVD CSS: scrambled sound / picture packets among the first sectors of the title. 1 scrambled, 0 not, -1 the
+// sectors can't be read (a dirty or damaged disc, or a drive refusing a protected one: not called CSS any more,
+// since that told owners of unprotected discs theirs were encrypted).
 static int dvd_scrambled(PCDisc *d) {
     uint8_t b[SECTOR];
     const Seg *s = &d->t.seg[0];
+    int scrambled = 0, clear = 0;
     for (int64_t sec = s->first; sec < s->first + 128 && sec <= s->last; sec++) {
-        if (dvd_sector(d, sec, b) < 0) return 1;
+        if (dvd_sector_patient(d, sec, b) < 0) return scrambled ? 1 : -1;
         if (b[0] || b[1] || b[2] != 1 || b[3] != 0xBA) continue;
         int o = 14 + (b[13] & 7);
         while (o + 9 < SECTOR && !b[o] && !b[o + 1] && b[o + 2] == 1) {
             int id = b[o + 3];
-            if ((id >= 0xC0 && id <= 0xEF) || id == 0xBD) return (b[o + 6] & 0x30) != 0;
+            if ((id >= 0xC0 && id <= 0xEF) || id == 0xBD) {
+                if (b[o + 6] & 0x30) scrambled++; else clear++;
+            }
             o += 6 + be16(b + o + 4);
         }
+        if (scrambled >= 2) return 1;
     }
-    return 0;
+    return scrambled && !clear;   // one flagged packet among clear ones is a bad bit, not CSS
 }
 
 // Blu-ray AACS: an aligned unit (32 packets) that is encrypted (its copy-permission bits set, or the packets
@@ -782,7 +805,10 @@ PCDisc *pc_disc_open(const char *root, int index, char *err, int errlen) {
                 int64_t at = 0, pts = dvd_nav_pts(d, s->first, s->last, &at);
                 s->pts0 = pts >= 0 ? pts : (k > 0 ? d->t.seg[k - 1].pts0 + (int64_t)(d->t.seg[k - 1].dur * 90000) : 0);
             }
-            if (dvd_scrambled(d)) snprintf(err, errlen, "This DVD is copy-protected (CSS). Copy it with MakeMKV first.");
+            int scr = dvd_scrambled(d);
+            if (scr > 0) snprintf(err, errlen, "This DVD is copy-protected (CSS). Copy it with MakeMKV first.");
+            else if (scr < 0) snprintf(err, errlen, "Could not read the start of this title: the disc may be dirty or "
+                                                    "scratched. Clean it and try again, or try another title.");
             else ok = 1;
         } else snprintf(err, errlen, "Could not read the DVD's title");
         av_free(v.vmg);
@@ -859,7 +885,7 @@ static int check_protection(const char *root, int index) {
         PCDisc d;
         memset(&d, 0, sizeof(d));
         if (dvd_load(&v, top) == 0 && dvd_title(&v, index, &d.t, &d.files, &d.file_size, &d.n_files) == 0 && d.t.n_seg)
-            prot = dvd_scrambled(&d) ? PC_DISC_CSS : PC_DISC_UNPROTECTED;
+            prot = dvd_scrambled(&d) > 0 ? PC_DISC_CSS : PC_DISC_UNPROTECTED;   // unreadable: opening says so
         av_free(v.vmg);
         for (int i = 0; i < d.n_files; i++) av_free(d.files[i]);
         av_free(d.files); av_free(d.file_size);
