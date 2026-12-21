@@ -79,14 +79,21 @@ jobs:
           Write-Host "=== the app"
           $exe = (Get-ChildItem build\SurroundPlayer-*-windows-x64.exe | Where-Object Name -notlike '*Setup*' | Select-Object -First 1).FullName
           $n = 0
-          foreach ($case in @(@{name='folder'; arg=$folder}, @{name='iso'; arg=$iso}, @{name='drive'; arg='DRIVE'})) {
+          $film = (Resolve-Path testdisc\FILM).Path
+          $filmiso = (Resolve-Path testdisc\film.iso).Path
+          foreach ($case in @(@{name='folder'; arg=$folder}, @{name='iso'; arg=$iso}, @{name='drive'; arg='DRIVE'},
+                              @{name='film folder, subtitles on'; arg=$film; subs='en'}, @{name='film folder'; arg=$film},
+                              @{name='film iso, subtitles on'; arg=$filmiso; subs='en'}, @{name='film drive'; arg='FILMDRIVE'})) {
             $n++
             $data = "$env:RUNNER_TEMP\spdata$n"; New-Item -ItemType Directory -Force $data | Out-Null
             $env:SURROUND_DATA_DIR = $data
             $env:SURROUND_DEBUG = "$data\debug.log"
             $arg = $case.arg
-            if ($arg -eq 'DRIVE') {
-              $img = Mount-DiskImage -ImagePath $iso -Access ReadOnly -PassThru; Start-Sleep 2
+            if ($case.subs) { Set-Content "$data\settings.json" ('{"subtitleLanguage": "' + $case.subs + '"}') }
+            $mounted = $null
+            if ($arg -eq 'FILMDRIVE') { $mounted = $filmiso } elseif ($arg -eq 'DRIVE') { $mounted = $iso }
+            if ($mounted) {
+              $img = Mount-DiskImage -ImagePath $mounted -Access ReadOnly -PassThru; Start-Sleep 2
               $arg = (($img | Get-Volume).DriveLetter) + ':\'
             }
             Write-Host "--- $($case.name): $arg"
@@ -98,7 +105,7 @@ jobs:
             else { Write-Host ("  EXITED after {0} s, code 0x{1:X8}" -f $s, $p.ExitCode) }
             if (Test-Path "$data\debug.log") { Get-Content "$data\debug.log" | Select-Object -Last 25 }
             if (Test-Path "$data\crash.log") { Write-Host "  crash.log:"; Get-Content "$data\crash.log" }
-            if ($case.arg -eq 'DRIVE') { Dismount-DiskImage -ImagePath $iso | Out-Null }
+            if ($mounted) { Dismount-DiskImage -ImagePath $mounted | Out-Null }
             Get-Process SurroundPlayer -ErrorAction SilentlyContinue | Stop-Process -Force
             Start-Sleep 2
           }
