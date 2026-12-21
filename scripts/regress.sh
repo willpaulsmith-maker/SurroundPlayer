@@ -107,6 +107,24 @@ run "$W/tracks.mkv" "$W/o10.raw" --track 1 --mc-pcm && {
     grep -q "^source: flac" "$W/log.txt" && grep -q "(playing)" "$W/log.txt" \
         && pass "track 1 selected: $(grep '^source:' "$W/log.txt")" || fail "track selection: $(head -3 "$W/log.txt")"
 }
+echo "English soundtrack first (French default, an English commentary, English, German)"
+ff -f lavfi -i "sine=440:d=1" -f lavfi -i "sine=550:d=1" -f lavfi -i "sine=660:d=1" -f lavfi -i "sine=770:d=1" \
+   -map 0 -map 1 -map 2 -map 3 -c:a flac -metadata:s:a:0 language=fre -metadata:s:a:1 language=eng \
+   -metadata:s:a:1 title="Director's commentary" -metadata:s:a:2 language=eng -metadata:s:a:3 language=ger \
+   -disposition:a:0 default -t 1 "$W/langs.mkv"
+run "$W/langs.mkv" "$W/o10e.raw" --pcm && {
+    grep -q "^track 3: eng.*(playing)" "$W/log.txt" && pass "the English track plays, not the commentary or the default French" \
+        || fail "english first: $(grep '^track' "$W/log.txt" | tr '\n' ' ')"
+}
+run "$W/langs.mkv" "$W/o10f.raw" --pcm --track 0 && {
+    grep -q "^track 1: fre.*(playing)" "$W/log.txt" && pass "a chosen track still wins (--track 0: French)" \
+        || fail "chosen track: $(grep '^track' "$W/log.txt" | tr '\n' ' ')"
+}
+ff -i "$W/langs.mkv" -map 0:a:0 -map 0:a:3 -c copy "$W/nolang.mkv"
+run "$W/nolang.mkv" "$W/o10g.raw" --pcm && {
+    grep -q "^track 1: fre.*(playing)" "$W/log.txt" && pass "no English track: the file's default as before" \
+        || fail "no english: $(grep '^track' "$W/log.txt" | tr '\n' ' ')"
+}
 
 echo "Stereo upmix (stereo -> 5.1, FFmpeg surround filter)"
 # per-channel levels of a 6-channel f32le dump (FL FR FC LFE BL BR), seconds 2..4; then a check

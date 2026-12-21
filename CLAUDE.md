@@ -373,6 +373,11 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
     PCM fallback with the reason in `output`), and synthetic unit tests of the layout parsing
     and IOProc scatter (MPEG 5.1 A/C tags, HDMI 7.1 descriptions, bitmap, unlabelled channels).
     **Not yet tried on a real HDMI device:** `pctest play <silent 5.1 file> --mc-pcm --device <uid>`.
+- **English first (1.10.7):** with `audio_track` -1, `english_track()` in engine.c overrides av_find_best_stream when
+  there are 2+ tracks and one is tagged en/eng/english/en-*: score = not commentary (dispositions COMMENT/VISUAL_IMPAIRED/
+  DESCRIPTIONS/HEARING_IMPAIRED or title containing comment/descri/director) > FFmpeg's pick > default flag > channels >
+  first. `gapless_ok` refuses files with 2+ audio tracks. regress "English soundtrack first". A track-swap stress under
+  ASan (reopen at the position with the next track, 4 modes, 3-language test DVD + MKV) found nothing.
 - **Audio tracks:** `PCConfig.audio_track`. Both apps: labelled track menu in the
   controls bar (shown when a file has >1 track) and the A key cycles. pcdump has `--track N`.
 - **Subtitles (engine, 2026-11-19):** `pc_subtitle.c` (portable). Tracks = subtitle streams

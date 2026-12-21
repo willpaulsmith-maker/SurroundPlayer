@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.10.7] — 2026-12-21
+
+### Changed
+- **English soundtrack first.** When a file, DVD or Blu-ray has several audio tracks, playback starts on the English one
+  (the main English track: commentaries and audio description come last), even when the file marks another language as
+  its default. Files with no track marked English play their default track as before. A track picked from the menu or with
+  A is kept. Files with several audio tracks are no longer joined gaplessly, so each one is opened and picks its track.
+
 ## [1.10.6] — 2026-12-21
 
 ### Added

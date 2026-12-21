@@ -20,6 +20,7 @@
 
 #include <libavcodec/avcodec.h>
 #include <libavformat/avformat.h>
+#include <libavutil/avstring.h>
 #include <libavutil/audio_fifo.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/opt.h>
@@ -1348,6 +1349,7 @@ static void decode_subtitle(PCPlayer *p, int track, AVPacket *pkt) {
 }
 
 static const char *meta(AVDictionary *d, const char *k);
+static int english_track(PCPlayer *p);
 static int audio_stream_bits(const AVCodecParameters *c);
 static int64_t audio_stream_bitrate(AVFormatContext *fmt, AVStream *st);
 static void describe_audio_stream(AVStream *st, char *buf, int len);
@@ -1356,11 +1358,13 @@ static void describe_audio_stream(AVStream *st, char *buf, int len);
 // Mirrors setup_audio's decisions without touching the device.
 static int gapless_ok(PCPlayer *p, AVFormatContext *nf, int *as) {
     if (p->vstream >= 0 || p->plan_mode == PC_MODE_PASSTHROUGH || atomic_load(&p->n_sub) > 0 || !p->out) return 0;
+    int n_aud = 0;
     for (unsigned i = 0; i < nf->nb_streams; i++) {
         AVStream *st = nf->streams[i];
         enum AVMediaType t = st->codecpar->codec_type;
         if (t == AVMEDIA_TYPE_VIDEO && !(st->disposition & AV_DISPOSITION_ATTACHED_PIC)) return 0;
         if (t == AVMEDIA_TYPE_SUBTITLE) return 0;
+        if (t == AVMEDIA_TYPE_AUDIO && ++n_aud > 1) return 0;   // several tracks: a normal open picks (English first)
     }
     int a = av_find_best_stream(nf, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
     if (a < 0) return 0;
@@ -2049,6 +2053,8 @@ int pc_player_open(PCPlayer *p, const char *path, const PCConfig *cfg, int pause
     } else {
         p->astream = av_find_best_stream(p->fmt, AVMEDIA_TYPE_AUDIO, -1, p->vstream, NULL, 0);
         if (p->astream < 0) p->astream = -1;
+        int en = english_track(p);   // 1.10.7: an English soundtrack first, when there is one
+        if (en >= 0) p->astream = en;
     }
     for (int i = 0; i < p->n_audio; i++) if (p->audio_tracks[i] == p->astream) p->cur_track = i;
     if (p->astream < 0 && p->vstream < 0) { snprintf(err, errlen, "No playable audio or video streams"); goto fail; }
@@ -2369,6 +2375,37 @@ void pc_player_get_info(PCPlayer *p, PCInfo *info) {
 
 int pc_player_audio_track_count(PCPlayer *p) { return p->is_open ? p->n_audio : 0; }
 int pc_player_current_audio_track(PCPlayer *p) { return p->cur_track; }
+
+static int is_english(const char *l) {
+    return l && (!av_strcasecmp(l, "en") || !av_strcasecmp(l, "eng") || !av_strcasecmp(l, "english") ||
+                 !av_strncasecmp(l, "en-", 3) || !av_strncasecmp(l, "en_", 3));
+}
+
+static int is_commentary(const AVStream *st) {
+    if (st->disposition & (AV_DISPOSITION_COMMENT | AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_DESCRIPTIONS |
+                           AV_DISPOSITION_HEARING_IMPAIRED))
+        return 1;
+    const char *t = meta(st->metadata, "title");
+    return t && (av_stristr(t, "comment") || av_stristr(t, "descri") || av_stristr(t, "director"));
+}
+
+// The audio stream to play when the caller asks for the best one (audio_track -1) and the file or disc has
+// tracks in more than one language: the best English one (FFmpeg's own pick if that is English, else the
+// default-flagged English track, else the one with the most channels, commentaries and audio description
+// last). -1 when no track is marked English, or only one track: FFmpeg's choice stands.
+static int english_track(PCPlayer *p) {
+    if (p->n_audio < 2) return -1;
+    int best = -1, best_score = -1;
+    for (int i = 0; i < p->n_audio; i++) {
+        AVStream *st = p->fmt->streams[p->audio_tracks[i]];
+        if (!is_english(meta(st->metadata, "language"))) continue;
+        int score = (is_commentary(st) ? 0 : 100000) + (p->audio_tracks[i] == p->astream ? 10000 : 0) +
+                    ((st->disposition & AV_DISPOSITION_DEFAULT) ? 1000 : 0) + st->codecpar->ch_layout.nb_channels * 10 +
+                    (MAX_AUDIO_TRACKS - i);   // ties: the first
+        if (score > best_score) { best_score = score; best = p->audio_tracks[i]; }
+    }
+    return best;
+}
 
 void pc_player_audio_track_name(PCPlayer *p, int index, char *buf, int len) {
     buf[0] = 0;
