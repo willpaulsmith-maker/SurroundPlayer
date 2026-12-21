@@ -90,7 +90,8 @@ jobs:
               $arg = (($img | Get-Volume).DriveLetter) + ':\'
             }
             Write-Host "--- $($case.name): $arg"
-            $p = Start-Process $exe -ArgumentList "`"$arg`"" -PassThru
+            $q = if ($arg.EndsWith('\')) { $arg + '\' } else { $arg }   # "E:\" or the quote is escaped
+            $p = Start-Process $exe -ArgumentList "`"$q`"" -PassThru
             $alive = $true
             for ($s = 0; $s -lt 40; $s++) { Start-Sleep 1; if ($p.HasExited) { $alive = $false; break } }
             if ($alive) { Write-Host "  still running after 40 s"; Stop-Process -Id $p.Id -Force; Start-Sleep 2 }
