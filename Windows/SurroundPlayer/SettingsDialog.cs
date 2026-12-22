@@ -133,21 +133,7 @@ public sealed class SettingsDialog : ContentDialog
         _codec.SelectionChanged += (_, _) =>
         {
             if (_loading || _codec.SelectedIndex < 0) return;
-            switch (_codec.SelectedIndex)
-            {
-                case 0 or 1:
-                    _m.MultichannelPcm = false;
-                    _m.Ac3Enabled = true;
-                    _m.BitstreamCodec = _codec.SelectedIndex;
-                    break;
-                case 2:
-                    _m.MultichannelPcm = true;
-                    break;
-                default:
-                    _m.MultichannelPcm = false;
-                    _m.Ac3Enabled = false;
-                    break;
-            }
+            _m.SetSurroundOutput(Math.Min(_codec.SelectedIndex, 3));   // one reopen (1.10.8)
             Load();
         };
         _ac3Rate.SelectionChanged += (_, _) => { if (!_loading) _m.Ac3Bitrate = new[] { 384, 448, 640 }[_ac3Rate.SelectedIndex]; };

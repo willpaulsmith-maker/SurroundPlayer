@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.10.8] — 2026-12-22
+
+### Fixed
+- **Crashes with hardware video decoding (Windows).** The video decoder and the picture renderer share the graphics
+  card's device, but Direct3D's protection for using it from two threads at once was never switched on (FFmpeg only does
+  that for a device it creates itself). On an AMD card this crashed inside the graphics driver: on starting an HEVC film,
+  and when changing the Surround output, the audio track or the upmix during a film (each reopens the film). The
+  protection is now on.
+- Changing the Surround output in Settings reopens the film once, not two or three times.
+
 ## [1.10.7] — 2026-12-21
 
 ### Changed

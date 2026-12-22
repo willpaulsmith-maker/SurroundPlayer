@@ -128,6 +128,16 @@ docs; this file is the context for continuing development.
     with "The disc can't be read just now" when the type differs or top is NULL, `join`/`dvd_load` reject NULL. Test: probe a
     folder, rename it away, open (message after 8 s, no fault), rename back (opens).
 
+- **D3D11 multithread protection (1.10.8, 2026-12-22):** the user's AMD PC crashed (WER c0000409 / fast-fail 0xa, CFG) on
+  output-mode changes during an MKV, then on first play of an HEVC film. A minidump (WER LocalDumps into the user's
+  Downloads\CrashDumps; parsed here with the python `minidump` package + llvm-symbolizer on releases/symbols PDB) showed an
+  FFmpeg HEVC D3D11VA worker in `ff_dxva2_commit_buffer` while an amdxx64 driver thread died. FFmpeg sets
+  SetMultithreadProtected only in `d3d11va_device_create`, not `d3d11va_device_init` (our wrapped app device), so the
+  immediate context was shared unprotected by the decoder threads and VideoRenderer. Now `protect_device()` in
+  video_d3d11.c (`pc_set_d3d11_device`) and VideoRenderer's constructor (ID3D11Multithread) switch it on.
+  `PlayerModel.SetSurroundOutput` replaces the dialog's 2-3 setter reopens with one. Branch `mode-test` (workflow
+  mode-test.yml, `SURROUND_TEST_OUTPUT_CYCLE=<ms>` hook only there) cycles output modes in the app on a runner (WARP:
+  software decode, so it can't hit this bug).
 - **Chapters (2026-12-17, 1.8.0, Windows app; engine portable):** `read_chapters` in engine.c (start_time subtracted, sorted,
   repeats and entries past the end dropped) at open and in `try_gapless` (`pend_chap`, swapped in `check_next`);
   `pc_player_chapter_count` / `pc_player_chapter`, read under `lock`. `pcdump` prints `chapter N start [title]`; regress "Chapters".

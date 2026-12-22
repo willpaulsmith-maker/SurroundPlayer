@@ -12,6 +12,7 @@
 #define COBJMACROS
 #include <windows.h>
 #include <d3d11.h>
+#include <d3d10.h>
 
 #include "../../pc_video_backend.h"
 #include "playercore.h"
@@ -36,12 +37,28 @@ typedef struct { _Atomic int refs; AVFrame *frame; } WinFrame;
 // ---------------------------------------------------------------------------
 // shared device (set by the app)
 
+// 1.10.8: the decoder (FFmpeg, on the video thread) and the app's renderer (presenter / UI thread) use the
+// device's one immediate context, which Direct3D doesn't make safe for two threads at once. FFmpeg switches
+// multithread protection on only for a device it creates itself (d3d11va_device_create), not for one it is
+// handed (d3d11va_device_init), so it was off here: a reopen during video (an output-mode, track or upmix
+// change) drew the last picture while the old decoder was torn down and the new one built, and the user's PC
+// (AMD, hardware decoding) died in the driver with a control-flow-guard fast fail (c0000409, code 0xa).
+static const GUID pc_IID_ID3D10Multithread = { 0x9b7e4e00, 0x342c, 0x4106, { 0xa1, 0x9f, 0x4f, 0x27, 0x04, 0xf6, 0x89, 0xf0 } };
+
+static void protect_device(ID3D11Device *dev) {
+    ID3D10Multithread *mt = NULL;
+    if (dev && SUCCEEDED(ID3D11Device_QueryInterface(dev, &pc_IID_ID3D10Multithread, (void **)&mt)) && mt) {
+        ID3D10Multithread_SetMultithreadProtected(mt, TRUE);
+        ID3D10Multithread_Release(mt);
+    }
+}
+
 static SRWLOCK g_dev_lock = SRWLOCK_INIT;
 static ID3D11Device *g_app_device;
 
 void pc_set_d3d11_device(void *device) {
     ID3D11Device *d = device;
-    if (d) ID3D11Device_AddRef(d);
+    if (d) { ID3D11Device_AddRef(d); protect_device(d); }
     AcquireSRWLockExclusive(&g_dev_lock);
     ID3D11Device *old = g_app_device;
     g_app_device = d;
@@ -59,8 +76,8 @@ PCVideoBackend *pcvb_create(void) {
     if (dev) ID3D11Device_AddRef(dev);
     ReleaseSRWLockShared(&g_dev_lock);
     if (dev) {
-        // wrap the app's device; FFmpeg releases it (our reference) on uninit and
-        // turns on multithread protection, so decoder and renderer can share it
+        // wrap the app's device; FFmpeg releases it (our reference) on uninit. Multithread protection is on
+        // (protect_device, in pc_set_d3d11_device), so decoder and renderer can share it
         b->hwdev = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_D3D11VA);
         if (b->hwdev) {
             AVD3D11VADeviceContext *h = ((AVHWDeviceContext *)b->hwdev->data)->hwctx;

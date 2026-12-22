@@ -404,6 +404,23 @@ public sealed partial class PlayerModel : Observable
         if (Renderer != null) Renderer.Enabled = !VisualizerEnabled;
     }
 
+    /// The Settings dialog's "Surround output" choice: 0 Dolby Digital, 1 DTS, 2 multichannel PCM, 3 off (stereo PCM).
+    /// Sets the settings behind it together and reopens once (1.10.8; each setter used to reopen on its own, 2-3 times).
+    public void SetSurroundOutput(int choice)
+    {
+        bool mc = choice == 2, ac3 = choice is 0 or 1 ? true : choice == 2 ? _settings.ac3Enabled : false;
+        int codec = choice is 0 or 1 ? choice : _settings.bitstreamCodec;
+        if (mc == _settings.multichannelPcm && ac3 == _settings.ac3Enabled && codec == _settings.bitstreamCodec) return;
+        _settings.multichannelPcm = mc;
+        _settings.ac3Enabled = ac3;
+        _settings.bitstreamCodec = codec;
+        _settings.Save();
+        Raise(nameof(MultichannelPcm));
+        Raise(nameof(Ac3Enabled));
+        Raise(nameof(BitstreamCodec));
+        if (_isOpen && Current != null) Play(Current, Position, !IsPlaying, CurrentAudioTrack);
+    }
+
     private void SettingChanged([CallerMemberName] string? name = null)
     {
         _settings.Save();

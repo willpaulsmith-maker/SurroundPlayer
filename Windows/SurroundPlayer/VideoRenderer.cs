@@ -84,6 +84,9 @@ float4 ps_rgb(VSOut i) : SV_Target {
         D3D11.D3D11CreateDevice(null, DriverType.Hardware,
                                 DeviceCreationFlags.BgraSupport | DeviceCreationFlags.VideoSupport,
                                 levels, out _device!, out _ctx!).CheckError();
+        // 1.10.8: the decoder uses this device's immediate context on its own thread; without this, a reopen during
+        // video could crash in the graphics driver (the engine sets it too, in pc_set_d3d11_device)
+        using (var mt = _device.QueryInterfaceOrNull<ID3D11Multithread>()) mt?.SetMultithreadProtected(true);
         var vsCode = Compiler.Compile(Hlsl, "vs", "video.hlsl", "vs_5_0");
         _vs = _device.CreateVertexShader(vsCode.Span);
         _psYuv = _device.CreatePixelShader(Compiler.Compile(Hlsl, "ps_yuv", "video.hlsl", "ps_5_0").Span);
