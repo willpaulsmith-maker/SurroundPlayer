@@ -31,8 +31,8 @@ static const float er_ms_r[NER] = { 9, 15, 23, 31, 41, 53 }, er_gr[NER] = { 0.48
 static const float fdn_ms[NFDN] = { 31.3f, 37.9f, 43.1f, 49.7f };
 
 static void build(PCMonoSur *m) {
-    const int small = m->size == PC_MONO_SMALL;
-    const float scale = small ? 0.6f : 1.0f, rt60 = small ? 0.4f : 0.7f, pre_ms = small ? 5.0f : 10.0f;
+    const int little = m->size == PC_MONO_SMALL;
+    const float scale = little ? 0.6f : 1.0f, rt60 = little ? 0.4f : 0.7f, pre_ms = little ? 5.0f : 10.0f;
     const float fs = (float)m->fs;
     for (int i = 0; i < NER; i++) {
         m->er_l[i] = (int)((pre_ms + er_ms_l[i] * scale) * fs / 1000.0f);
@@ -47,7 +47,7 @@ static void build(PCMonoSur *m) {
         m->fd_g[i] = powf(10.0f, -3.0f * len / (rt60 * fs));   // -60 dB after rt60 seconds
         m->fd_pos[i] = 0;
     }
-    m->damp = small ? 0.45f : 0.40f;           // one-pole low-pass in the loop: a darker, more natural tail
+    m->damp = little ? 0.45f : 0.40f;           // one-pole low-pass in the loop: a darker, more natural tail
     m->built_size = m->size;
 }
 

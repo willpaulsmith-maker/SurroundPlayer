@@ -2458,11 +2458,11 @@ int pc_player_vocal_state(PCPlayer *p) {
     return atomic_load(&p->voc_where);
 }
 
-void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int small) {
+void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int small_room) {
     if (!p) return;
     atomic_store(&p->mono_mode, mode < 0 ? 0 : mode > 2 ? 2 : mode);
     atomic_store(&p->mono_amt, amount_pct < 0 ? 0 : amount_pct > 100 ? 100 : amount_pct);
-    atomic_store(&p->mono_size, small ? 1 : 0);
+    atomic_store(&p->mono_size, small_room ? 1 : 0);
 }
 
 int pc_player_mono_state(PCPlayer *p) {

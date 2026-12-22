@@ -248,8 +248,8 @@ PC_API int pc_player_vocal_state(PCPlayer *p);
 // Mono to surround (1.11.0): while the stereo upmix runs, give a mono recording a quiet room (early reflections and a
 // short tail, different left and right) that the upmix places in the surround speakers; the direct sound and the bass
 // stay as they were. mode 0 off, 1 auto (switched on for mono: one channel, or left and right the same), 2 always;
-// amount 0..100 % (the room's level); small 0 a room, 1 a small room (1.12.0; was a hall). Live, ramped. (pc_monosur.c)
-PC_API void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int small);
+// amount 0..100 % (the room's level); small_room 0 a room, 1 a small room (1.12.0; was a hall). Live, ramped. (pc_monosur.c)
+PC_API void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int small_room);
 // -1 not running (mode off, nothing open, or not upmixing), 0 not adding (stereo found), 1 adding the room.
 PC_API int pc_player_mono_state(PCPlayer *p);
 
