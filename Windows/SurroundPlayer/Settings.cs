@@ -27,6 +27,9 @@ public sealed class Settings
     public int upmixMode { get; set; } = 0;              // 0 off, 1 music, 2 movies & TV, 3 wide, 4 custom
     public int upmixLastMode { get; set; } = 1;          // what U turns back on
     public bool upmixVideo { get; set; } = false;        // also files with a video track
+    public int monoMode { get; set; } = 1;               // mono to surround (1.11.0): 0 off, 1 auto, 2 always
+    public int monoAmountPct { get; set; } = 50;         // ...the room's level, 0..100
+    public bool monoHall { get; set; } = false;          // ...a hall instead of a room
     public double upmixSurroundDb { get; set; } = -3;    // -40 = rears off
     public double upmixCenter { get; set; } = 0.4;       // 0 phantom .. 1 locked to the centre speaker
     public double upmixWidth { get; set; } = 0.55;       // 0.5 = as recorded

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.11.0] — 2026-12-22
+
+### Added
+- **Mono to surround** (Windows; Settings ▸ Stereo Upmix ▸ Mono recordings). A mono recording gave the upmix nothing to
+  put in the surround speakers. Now it gets a quiet room (early reflections and a short tail, different left and right)
+  that the upmix places behind you, while the voice and the bass stay as they were. *Automatic* (the default) switches it
+  on for mono (one channel, or left and right the same, judged from the sound) and leaves stereo exactly as it was;
+  *Always* adds it to stereo too. Room amount (default 50%) and Room or Hall. Works while the upmix is on.
+
 ## [1.10.8] — 2026-12-22
 
 ### Fixed

@@ -245,6 +245,13 @@ PC_API void pc_player_set_vocal_duck(PCPlayer *p, int on);
 // What it is doing: -1 not running (off, 0 %, nothing open, or passthrough), 0 no voice found right now, 1 a voice in the
 // centre channel, 2 a voice in the middle of front left and right. (As decoded: up to ~0.5 s ahead of what is heard.)
 PC_API int pc_player_vocal_state(PCPlayer *p);
+// Mono to surround (1.11.0): while the stereo upmix runs, give a mono recording a quiet room (early reflections and a
+// short tail, different left and right) that the upmix places in the surround speakers; the direct sound and the bass
+// stay as they were. mode 0 off, 1 auto (switched on for mono: one channel, or left and right the same), 2 always;
+// amount 0..100 % (the room's level); hall 0 room, 1 hall. Live, ramped. (pc_monosur.c)
+PC_API void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int hall);
+// -1 not running (mode off, nothing open, or not upmixing), 0 not adding (stereo found), 1 adding the room.
+PC_API int pc_player_mono_state(PCPlayer *p);
 // The system volume the app follows (dB, 0 = full, <= -96 = silent). Applied last, and only where the system's own
 // volume doesn't act: AC3/DTS made by the player and exclusive PCM (not if pcm_hw: the device's own hardware volume
 // does it). Shared PCM and passthrough are never touched. Live, ramped; 0 (the default) = bit-exact. A change is

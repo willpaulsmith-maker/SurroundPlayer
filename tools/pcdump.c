@@ -159,6 +159,7 @@ int main(int argc, char **argv) {
     double seconds = 0, seek_to = 0;
     float pregain = 0, volume = 0, vocal = 0;
     int volume_hw = 0, vocal_toggle_ms = 0, vocal_on = 1, vocal_duck = 1;
+    int mono_mode = 0, mono_amt = 50, mono_hall = 0;
     int64_t next_vocal = 0;
     int vocal_seen = 0;   // bits: pc_player_vocal_state values seen
     int debug = 0, sub_track = -2;
@@ -191,6 +192,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--pregain") && i + 1 < argc) pregain = (float)atof(argv[++i]);   // dB, -12..0
         else if (!strcmp(argv[i], "--vocal") && i + 1 < argc) vocal = (float)atof(argv[++i]);       // %, 0..200
         else if (!strcmp(argv[i], "--vocal-no-duck")) vocal_duck = 0;                                 // only the lift
+        else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,hall]]: 0 off, 1 auto, 2 always; % ; 1 = hall
+            sscanf(argv[++i], "%d,%d,%d", &mono_mode, &mono_amt, &mono_hall);
         else if (!strcmp(argv[i], "--vocal-toggle-ms") && i + 1 < argc) vocal_toggle_ms = atoi(argv[++i]);   // live: --vocal on and off
         else if (!strcmp(argv[i], "--volume") && i + 1 < argc) volume = (float)atof(argv[++i]);     // dB, 0..-96 (= silent)
         else if (!strcmp(argv[i], "--volume-hw")) volume_hw = 1;
@@ -225,6 +228,7 @@ int main(int argc, char **argv) {
     pc_player_set_pregain(p, pregain);
     pc_player_set_vocal(p, vocal);
     pc_player_set_vocal_duck(p, vocal_duck);
+    pc_player_set_mono(p, mono_mode, mono_amt, mono_hall);
     pc_player_set_volume(p, volume, volume_hw);
     char err[512];
     if (pc_player_open(p, media, &cfg, 0, err, sizeof(err)) != 0) { fprintf(stderr, "open failed: %s\n", err); return 2; }

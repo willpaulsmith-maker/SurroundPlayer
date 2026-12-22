@@ -37,6 +37,11 @@ public sealed class SettingsDialog : ContentDialog
     private readonly TextBlock _upmixBlurb = Note("");
     private readonly StackPanel _upmixControls = new() { Spacing = 10 };
     private readonly CheckBox _upmixVideo = new() { Content = "Also for videos with stereo sound" };
+    // mono to surround (1.11.0)
+    private readonly ComboBox _monoMode = new() { Header = "Mono recordings", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _monoSize = new() { Header = "Room sound", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Slider _monoAmount = new() { Header = "Room amount", Minimum = 0, Maximum = 100, StepFrequency = 5, IsThumbToolTipEnabled = false };
+    private readonly TextBlock _monoAmountLabel = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
     private readonly List<(Slider Slider, TextBlock Label, Func<double> Get, Func<double, string> Format)> _upmixSliders = new();
     private readonly ComboBox _upmixXover = new() { Header = "Bass crossover", HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ComboBox _upmixMove = new() { Header = "Bass to subwoofer", HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -214,6 +219,34 @@ public sealed class SettingsDialog : ContentDialog
             "Crossover: bass below it goes to the subwoofer channel (changing it causes a short dropout). Most AV receivers " +
             "already send the speakers' bass to the subwoofer, so a strong LFE level can double the bass. Rear delay keeps " +
             "sounds anchored at the front; the high-cut makes the rears read as room sound rather than as speakers you can point at."));
+        // mono to surround: a room for mono recordings, which the upmix places in the surround speakers
+        _monoMode.Items.Add("Off");
+        _monoMode.Items.Add("Automatic (when the sound is mono)");
+        _monoMode.Items.Add("Always (also for stereo)");
+        _monoSize.Items.Add("Room");
+        _monoSize.Items.Add("Hall");
+        _upmixControls.Children.Add(_monoMode);
+        var monoRow = new Grid { ColumnSpacing = 8 };
+        monoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        monoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        monoRow.Children.Add(_monoAmount);
+        Grid.SetColumn(_monoAmountLabel, 1);
+        monoRow.Children.Add(_monoAmountLabel);
+        _upmixControls.Children.Add(monoRow);
+        _upmixControls.Children.Add(_monoSize);
+        _upmixControls.Children.Add(Note(
+            "A mono recording has no surround sound to find. With this on, the player gives it a quiet room (reflections " +
+            "that differ left and right), which the upmix sends to the surround speakers; voices and bass stay where they were. " +
+            "Automatic switches it on when the sound is mono (one channel, or left and right the same) and leaves stereo alone. " +
+            "It adds atmosphere, not movement: nothing will travel around the room."));
+        _monoMode.SelectionChanged += (_, _) => { if (!_loading && _monoMode.SelectedIndex >= 0) { _m.MonoMode = _monoMode.SelectedIndex; ShowMono(); } };
+        _monoSize.SelectionChanged += (_, _) => { if (!_loading && _monoSize.SelectedIndex >= 0) _m.MonoHall = _monoSize.SelectedIndex == 1; };
+        _monoAmount.ValueChanged += (_, e) =>
+        {
+            if (!_loading) _m.MonoAmountPct = e.NewValue;
+            _monoAmountLabel.Text = e.NewValue < 1 ? "Off" : $"{e.NewValue:0} %";
+        };
+
         _upmixControls.Children.Add(new Expander
         {
             Header = "Advanced", Content = adv,
@@ -433,12 +466,23 @@ public sealed class SettingsDialog : ContentDialog
         };
     }
 
+    private void ShowMono()
+    {
+        _monoAmount.IsEnabled = _m.MonoMode != 0;
+        _monoSize.IsEnabled = _m.MonoMode != 0;
+    }
+
     private void LoadUpmix()
     {
         LoadUpmixMode();
         bool wasLoading = _loading;
         _loading = true;
         _upmixVideo.IsChecked = _m.UpmixIncludeVideo;
+        _monoMode.SelectedIndex = _m.MonoMode;
+        _monoSize.SelectedIndex = _m.MonoHall ? 1 : 0;
+        _monoAmount.Value = _m.MonoAmountPct;
+        _monoAmountLabel.Text = _m.MonoAmountPct < 1 ? "Off" : $"{_m.MonoAmountPct:0} %";
+        ShowMono();
         foreach (var (slider, label, get, format) in _upmixSliders)
         {
             slider.Value = get();

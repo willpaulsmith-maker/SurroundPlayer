@@ -388,6 +388,18 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
   DESCRIPTIONS/HEARING_IMPAIRED or title containing comment/descri/director) > FFmpeg's pick > default flag > channels >
   first. `gapless_ok` refuses files with 2+ audio tracks. regress "English soundtrack first". A track-swap stress under
   ASan (reopen at the position with the next track, 4 modes, 3-language test DVD + MKV) found nothing.
+- **Mono to surround (1.11.0, 2026-12-22, Windows app; engine portable):** `pc_monosur.c/.h` (no FFmpeg types), `mono_apply`
+  in engine.c right after `vocal_apply` on the upmix's stereo FLTP input (only while `upmixing`; both the frame and the drain
+  path). Adds a room to the direct sound: send high-passed (2 one-poles ~180 Hz) + low-passed 7 kHz, 6 early reflections per
+  side (different L/R taps), 4-line Householder FDN tail (RT60 0.7 s room / 1.9 s hall, damped), L/R taps of the FDN
+  orthogonal, so the FFmpeg surround filter sends the room to the rears and the direct sound to the centre/fronts. W = 2.0:
+  surrounds ~12.5 dB under FL at 50%, ~8.5 dB at 100%. Detection (AUTO): 0.5 s blocks, mono when side < mid -50 dB, stereo
+  when side > mid -35 dB, silence (<-70 dBFS) ignored; 2 mono blocks (or the first sounding block) on, 6 stereo blocks off;
+  0.5 s gain ramp; off = bit-exact. `pc_player_set_mono(p, mode, amount_pct, hall)` (atomics, kept across opens; default
+  mode 0 in the engine, the Windows app's default is auto) and `pc_player_mono_state`. `pcdump --mono MODE[,AMT[,HALL]]`;
+  regress "Mono to surround". App: `MonoMode` / `MonoAmountPct` / `MonoHall` (keys `monoMode` 1, `monoAmountPct` 50,
+  `monoHall`), pushed in `PushLoudness`; Settings ▸ Stereo Upmix: mode box, amount slider, Room/Hall box. No badge (detection
+  settles after the badge is drawn). The Mac app has no controls (engine default off). Not heard by ear.
 - **Audio tracks:** `PCConfig.audio_track`. Both apps: labelled track menu in the
   controls bar (shown when a file has >1 track) and the A key cycles. pcdump has `--track N`.
 - **Subtitles (engine, 2026-11-19):** `pc_subtitle.c` (portable). Tracks = subtitle streams

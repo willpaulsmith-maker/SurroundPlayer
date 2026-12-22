@@ -514,6 +514,13 @@
   <p>With a mode chosen, these controls appear:</p>
   <ul>
     <li><b>Also for videos with stereo sound</b>: upmix the stereo soundtrack of films and TV recordings too (off by default).</li>
+    <li><b>Mono recordings</b> (1.11.0): a mono recording has no surround sound for the upmix to find, so the surround
+      speakers stay silent. <i>Automatic</i> (the default) gives it a quiet room instead: reflections and a short tail that
+      differ left and right, which the upmix sends to the surround speakers, while voices and bass stay where they were. It
+      switches on when the sound is mono (one channel, or left and right the same) and leaves stereo exactly as it is.
+      <i>Always</i> adds the room to stereo too; <i>Off</i> never does. <b>Room amount</b> sets how loud the room is (at 50%
+      the surrounds sit about 12&nbsp;dB under the front speakers), and <b>Room sound</b> chooses a room or a longer hall.
+      It adds atmosphere, not movement: nothing travels around you as in a real 5.1 mix.</li>
     <li><b>Surround level</b>: how loud the rear speakers are.</li>
     <li><b>Centre focus</b>: from <i>Phantom</i> (no centre speaker; the voice comes from between the front pair) to <i>Locked</i> (all of it in the centre).</li>
     <li><b>Front width</b>: narrower or wider than the recording; the middle is <i>As recorded</i>.</li>

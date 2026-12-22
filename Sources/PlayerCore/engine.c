@@ -15,6 +15,7 @@
 #include "pc_upmix.h"
 #include "pc_loudness.h"
 #include "pc_vocal.h"
+#include "pc_monosur.h"
 #include "pc_disc.h"
 #include "pc_trace.h"
 
@@ -290,6 +291,9 @@ struct PCPlayer {
     _Atomic int pre_mdb;    // pre-gain in milli-dB (-12000..0), pc_player_set_pregain
     float pre_now;          // audio thread: the linear pre-gain reached
     PCVocal *vocal;         // vocal enhancement (audio thread); not in passthrough
+    PCMonoSur *mono;        // mono to surround (audio thread), on the upmix's stereo input
+    _Atomic int mono_mode, mono_amt, mono_size;   // pc_player_set_mono (amount in %)
+    _Atomic int mono_on;    // pc_monosur_active after the last chunk
     _Atomic int voc_pm;     // its amount in 1/1000 (0 = off), pc_player_set_vocal
     _Atomic int voc_where;  // pc_vocal_where after the last chunk, for pc_player_vocal_state
     _Atomic int voc_duck;   // turn the rest down under the voice (1, the default), pc_player_set_vocal_duck
@@ -386,6 +390,7 @@ PCPlayer *pc_player_create(void) {
     p->pre_now = 1.0f;
     p->vol_now = NAN;
     atomic_store(&p->voc_duck, 1);
+    atomic_store(&p->mono_amt, 50);
     p->tap = av_calloc(TAP_FRAMES * 2, sizeof(float));
     p->astream = p->vstream = -1;
     p->cur_sub = p->sub_last_track = -1;
@@ -676,6 +681,7 @@ static void audio_reset(PCPlayer *p) {
     pc_upmix_free(&p->um);      // rebuilt at the next frame (seek: a fresh timeline)
     if (p->loud) pc_loud_reset(p->loud);   // a seek: a fresh timeline, filters cleared
     if (p->vocal) pc_vocal_reset(p->vocal);
+    if (p->mono) pc_monosur_reset(p->mono);
     if (p->adec) avcodec_flush_buffers(p->adec);
     swr_free(&p->swr);
     if (p->fifo) av_audio_fifo_reset(p->fifo);
@@ -795,6 +801,15 @@ static void vocal_run(PCPlayer *p, uint8_t **d, int n, double amount) {
           : p->out_fmt == AV_SAMPLE_FMT_S32 ? PC_VOCAL_S32 : -1;
     uint64_t mask = p->out_layout.order == AV_CHANNEL_ORDER_NATIVE ? p->out_layout.u.mask : 0;
     if (f >= 0) pc_vocal_process(p->vocal, (void **)d, n, p->out_layout.nb_channels, f, mask, amount);
+}
+
+// Mono to surround on the upmix's input (stereo float planar), after the vocal stage: a room for a mono recording that
+// the upmix then places in the surrounds (pc_monosur.c). Only while upmixing.
+static void mono_apply(PCPlayer *p, uint8_t **d, int n) {
+    if (!p->mono || !p->upmixing) return;
+    pc_monosur_set(p->mono, atomic_load(&p->mono_mode), atomic_load(&p->mono_amt) / 100.0, atomic_load(&p->mono_size));
+    pc_monosur_process(p->mono, (float *)d[0], (float *)d[1], n);
+    atomic_store(&p->mono_on, pc_monosur_active(p->mono));
 }
 
 static void vocal_apply(PCPlayer *p, uint8_t **d, int n) {
@@ -925,6 +940,7 @@ static int audio_frame(PCPlayer *p, AVFrame *f, int serial) {
         if (nu <= 0) return 0;
         pregain_apply(p, p->cvt, nu, AV_SAMPLE_FMT_FLTP, 2);   // (the upmix takes stereo float planar)
         vocal_apply(p, p->cvt, nu);
+        mono_apply(p, p->cvt, nu);
         return upmix_feed(p, p->cvt, nu, isnan(pts) ? NAN : pts - (double)delay / p->out_rate, serial);
     }
     if (!isnan(pts)) {
@@ -960,6 +976,7 @@ static void audio_drain(PCPlayer *p, AVFrame *frame, int serial) {
                     if (p->upmixing) pregain_apply(p, p->cvt, n, AV_SAMPLE_FMT_FLTP, 2);
                     else pregain_apply(p, p->cvt, n, p->out_fmt, p->out_layout.nb_channels);
                     vocal_apply(p, p->cvt, n);
+                    mono_apply(p, p->cvt, n);
                 }
                 if (n > 0 && (p->upmixing ? upmix_feed(p, p->cvt, n, NAN, serial) : deliver(p, p->cvt, n, serial)) < 0)
                     return;
@@ -1901,11 +1918,14 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
     if (!p->um_frame && mode != PC_MODE_PASSTHROUGH) p->um_frame = av_frame_alloc();   // upmix output
     pc_loud_free(&p->loud);
     pc_vocal_free(&p->vocal);
+    pc_monosur_free(&p->mono);
     atomic_store(&p->voc_where, PC_VOCAL_NONE);
+    atomic_store(&p->mono_on, 0);
     if (mode != PC_MODE_PASSTHROUGH) {   // loudness: decoded audio only (a bitstream passes untouched)
         p->vol_now = NAN;                // start at the followed volume
         p->loud = pc_loud_create(p->out_rate);
         p->vocal = pc_vocal_create(p->out_rate);
+        p->mono = pc_monosur_create(p->out_rate);
         p->loud_gen_seen = -1;           // pick up the settings at the first chunk
     }
     p->info.mode = mode;
@@ -2189,6 +2209,7 @@ static void close_internal(PCPlayer *p, int keep_out) {
     pc_upmix_free(&p->um);
     pc_loud_free(&p->loud);
     pc_vocal_free(&p->vocal);
+    pc_monosur_free(&p->mono);
     av_frame_free(&p->um_frame);
     p->upmixing = 0;
     swr_free(&p->swr);
@@ -2322,6 +2343,18 @@ void pc_player_set_vocal_duck(PCPlayer *p, int on) {
 int pc_player_vocal_state(PCPlayer *p) {
     if (!p || !p->is_open || p->mode == PC_MODE_PASSTHROUGH || atomic_load(&p->voc_pm) == 0) return -1;
     return atomic_load(&p->voc_where);
+}
+
+void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int hall) {
+    if (!p) return;
+    atomic_store(&p->mono_mode, mode < 0 ? 0 : mode > 2 ? 2 : mode);
+    atomic_store(&p->mono_amt, amount_pct < 0 ? 0 : amount_pct > 100 ? 100 : amount_pct);
+    atomic_store(&p->mono_size, hall ? 1 : 0);
+}
+
+int pc_player_mono_state(PCPlayer *p) {
+    if (!p || !p->is_open || !p->upmixing || atomic_load(&p->mono_mode) == 0) return -1;
+    return atomic_load(&p->mono_on);
 }
 
 void pc_player_set_volume(PCPlayer *p, float db, int pcm_hw) {

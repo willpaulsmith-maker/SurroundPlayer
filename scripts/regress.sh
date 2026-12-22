@@ -182,6 +182,39 @@ run "$W/up_mono.flac" "$W/u8.raw" --mc-pcm --upmix && {
     up_check "upmix mono" "$W/u8.raw" mono
     grep -q "upmixed from mono" "$W/log.txt" && pass "upmix: mono source described" || fail "upmix mono: $(grep '^output' "$W/log.txt")"
 }
+echo "Mono to surround (a room for mono recordings, placed in the surrounds by the upmix)"
+ff -f lavfi -i "anoisesrc=c=pink:a=0.3:d=8,volume='0.3+0.7*gt(sin(2*PI*1.3*t),0)':eval=frame" -ac 1 -t 8 -c:a flac "$W/ms_mono.flac"
+ff -i "$W/ms_mono.flac" -ac 2 -c:a flac "$W/ms_dual.flac"
+ff -f lavfi -i "anoisesrc=c=pink:a=0.3:d=8:seed=1" -f lavfi -i "anoisesrc=c=pink:a=0.3:d=8:seed=2" \
+   -filter_complex "[0][1]amerge=inputs=2" -t 8 -c:a flac "$W/ms_stereo.flac"
+cat > "$W/mslev.py" <<'EOF2'
+import sys, math
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read()); ch = 6; r = 48000
+seg = a[3 * r * ch: 7 * r * ch]
+db = []
+for c in range(ch):
+    x = seg[c::ch]; e = math.fsum(v * v for v in x) / max(1, len(x)); db.append(10 * math.log10(e) if e > 1e-15 else -150.0)
+FL, FR, FC, LFE, SL, SR = db
+lo, hi = (float(v) for v in sys.argv[2].split(','))   # the surrounds' level under the front left, dB
+ok = lo <= FL - max(SL, SR) <= hi and abs(SL - SR) < 1.5
+print(('ok ' if ok else 'BAD ') + 'surrounds %.1f dB under the fronts (FL %.1f FC %.1f SL %.1f SR %.1f)' % (FL - max(SL, SR), FL, FC, SL, SR))
+EOF2
+ms_check() { local r; r=$("$PY" -I "$W/mslev.py" "$2" "$3"); case "$r" in ok*) pass "$1: ${r#ok }";; *) fail "$1: ${r#BAD }";; esac; }
+run "$W/ms_mono.flac" "$W/ms0.raw" --mc-pcm --upmix && ms_check "mono, off: nothing in the surrounds" "$W/ms0.raw" 60,200
+run "$W/ms_mono.flac" "$W/ms1.raw" --mc-pcm --upmix --mono 1,50,0 && ms_check "mono, auto 50%: a room in the surrounds" "$W/ms1.raw" 9,16
+run "$W/ms_dual.flac" "$W/ms2.raw" --mc-pcm --upmix --mono 1,50,0 && ms_check "dual mono (left = right), auto 50%: found and given the room" "$W/ms2.raw" 9,16
+run "$W/ms_mono.flac" "$W/ms3.raw" --mc-pcm --upmix --mono 1,100,1 && ms_check "mono, auto 100% hall: louder room" "$W/ms3.raw" 5,11
+run "$W/ms_stereo.flac" "$W/ms4.raw" --mc-pcm --upmix && run "$W/ms_stereo.flac" "$W/ms5.raw" --mc-pcm --upmix --mono 1,100,1 && {
+    cmp -s "$W/ms4.raw" "$W/ms5.raw" && pass "stereo, auto: left exactly as it was" || fail "stereo, auto: the output changed"
+}
+run "$W/ms_stereo.flac" "$W/ms6.raw" --mc-pcm --upmix --mono 2,50,0 && {
+    cmp -s "$W/ms4.raw" "$W/ms6.raw" && fail "stereo, always: no room added" || pass "stereo, always: the room is added"
+}
+run "$W/ms_mono.flac" "$W/ms7.raw" --mc-pcm --mono 2,100,0 && run "$W/ms_mono.flac" "$W/ms8.raw" --mc-pcm && {
+    cmp -s "$W/ms7.raw" "$W/ms8.raw" && pass "upmix off: untouched (the stage only runs on the upmix)" || fail "upmix off: the output changed"
+}
+
 # latency: the dump starts with the graph's priming, stamped 2048 samples early, so the impulse
 # at 1.000 s must sit at index 48000 + 2048 (any other offset would put video out of sync)
 run "$W/up_imp.flac" "$W/u9.raw" --mc-pcm --upmix && {
