@@ -136,6 +136,7 @@ public sealed partial class PlayerModel : Observable
     private readonly Native.VideoCallback _videoCb;
     private readonly Native.EventCallback _eventCb;
     private readonly Native.DeviceChangeCallback _deviceCb;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _testTimer;   // mode-test branch only
     private int _generation;
     private bool _isOpen;
     private string? _openDeviceUid, _openDeviceName;
@@ -173,6 +174,30 @@ public sealed partial class PlayerModel : Observable
         DebugTrace.Log("model: list devices");
         RefreshDevices();
         DebugTrace.Log("model: ready");
+        // mode-test branch: SURROUND_TEST_OUTPUT_CYCLE=<ms> changes the Surround output choice the way the Settings dialog does
+        if (int.TryParse(Environment.GetEnvironmentVariable("SURROUND_TEST_OUTPUT_CYCLE"), out int cycMs) && cycMs > 0)
+        {
+            int[] order = { 0, 3, 1, 2, 0, 1, 3, 2, 3, 0, 2, 1 };   // DD, DTS, multichannel PCM, off (stereo); every change
+            int[] waits = { 1, 3, 1, 2, 5, 1, 1, 4 };                // in units of cycMs
+            int step = 0, wait = 0;
+            _testTimer = _ui.CreateTimer();
+            _testTimer.Interval = TimeSpan.FromMilliseconds(cycMs);
+            _testTimer.Tick += (_, _) =>
+            {
+                if (!_isOpen || ++wait < waits[step % waits.Length]) return;
+                wait = 0;
+                int c = order[step++ % order.Length];
+                DebugTrace.Log($"test: output choice {c} (step {step}) at {Position:F1} s");
+                switch (c)
+                {
+                    case 0 or 1: MultichannelPcm = false; Ac3Enabled = true; BitstreamCodec = c; break;
+                    case 2: MultichannelPcm = true; break;
+                    default: MultichannelPcm = false; Ac3Enabled = false; break;
+                }
+                DebugTrace.Log($"test: done, open={_isOpen} err={ErrorMessage}");
+            };
+            _testTimer.Start();
+        }
         _timer = ui.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(200);
         _timer.Tick += (_, _) => Tick();
