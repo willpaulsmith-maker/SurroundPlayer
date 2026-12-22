@@ -120,6 +120,15 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_audio_track_name(IntPtr p, int index, byte* buf, int len);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int pc_player_current_audio_track(IntPtr p);
 
+    /// playercore.h PCHeadphones (1.12.0)
+    [StructLayout(LayoutKind.Sequential)]
+    public struct PCHeadphones
+    {
+        public int enabled, model, room, room_pct;
+        public float bass_db;
+        public int brir_eq;
+    }
+
     // stereo upmix (mirrors PCUpmix in playercore.h)
     [StructLayout(LayoutKind.Sequential)]
     public struct PCUpmix
@@ -150,6 +159,19 @@ internal static unsafe class Native
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_vocal_duck(IntPtr p, int on);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_mono(IntPtr p, int mode, int amountPct, int hall);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int pc_player_mono_state(IntPtr p);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_headphones(IntPtr p, ref PCHeadphones h);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern int pc_player_headphones_state(IntPtr p);
+    [DllImport(Dll, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+    private static extern int pc_player_load_brir(IntPtr p, byte[]? path, byte[] err, int errlen);
+    /// Loads a BRIR set (null or "" clears it). Null on success, else the reason.
+    public static string? LoadBrir(IntPtr p, string? path)
+    {
+        var err = new byte[256];
+        byte[]? utf8 = string.IsNullOrEmpty(path) ? null : System.Text.Encoding.UTF8.GetBytes(path + "\0");
+        if (pc_player_load_brir(p, utf8, err, err.Length) == 0) return null;
+        int n = Array.IndexOf(err, (byte)0);
+        return System.Text.Encoding.UTF8.GetString(err, 0, n < 0 ? err.Length : n);
+    }
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)] public static extern void pc_player_set_volume(IntPtr p, float db, int pcmHw);
     [DllImport(Dll, CallingConvention = CallingConvention.Cdecl)]
     private static extern int pc_win_device_volume([MarshalAs(UnmanagedType.LPUTF8Str)] string uid, out float db, out int muted, out int hardware);

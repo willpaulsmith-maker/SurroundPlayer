@@ -160,6 +160,8 @@ int main(int argc, char **argv) {
     float pregain = 0, volume = 0, vocal = 0;
     int volume_hw = 0, vocal_toggle_ms = 0, vocal_on = 1, vocal_duck = 1;
     int mono_mode = 0, mono_amt = 50, mono_hall = 0;
+    PCHeadphones hp = { .enabled = 0, .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    const char *brir = NULL;
     int64_t next_vocal = 0;
     int vocal_seen = 0;   // bits: pc_player_vocal_state values seen
     int debug = 0, sub_track = -2;
@@ -192,7 +194,10 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--pregain") && i + 1 < argc) pregain = (float)atof(argv[++i]);   // dB, -12..0
         else if (!strcmp(argv[i], "--vocal") && i + 1 < argc) vocal = (float)atof(argv[++i]);       // %, 0..200
         else if (!strcmp(argv[i], "--vocal-no-duck")) vocal_duck = 0;                                 // only the lift
-        else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,hall]]: 0 off, 1 auto, 2 always; % ; 1 = hall
+        else if (!strcmp(argv[i], "--headphones") && i + 1 < argc)   // MODEL[,ROOM[,ROOMPCT[,BASS]]]: 0 modelled, 1 BRIR
+            { hp.enabled = 1; sscanf(argv[++i], "%d,%d,%d,%f", &hp.model, &hp.room, &hp.room_pct, &hp.bass_db); }
+        else if (!strcmp(argv[i], "--brir") && i + 1 < argc) brir = argv[++i];
+        else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,SMALL]]: 0 off, 1 auto, 2 always; % ; 1 = small room
             sscanf(argv[++i], "%d,%d,%d", &mono_mode, &mono_amt, &mono_hall);
         else if (!strcmp(argv[i], "--vocal-toggle-ms") && i + 1 < argc) vocal_toggle_ms = atoi(argv[++i]);   // live: --vocal on and off
         else if (!strcmp(argv[i], "--volume") && i + 1 < argc) volume = (float)atof(argv[++i]);     // dB, 0..-96 (= silent)
@@ -229,6 +234,12 @@ int main(int argc, char **argv) {
     pc_player_set_vocal(p, vocal);
     pc_player_set_vocal_duck(p, vocal_duck);
     pc_player_set_mono(p, mono_mode, mono_amt, mono_hall);
+    pc_player_set_headphones(p, &hp);
+    if (brir) {
+        char be[200] = "";
+        if (pc_player_load_brir(p, brir, be, sizeof(be)) == 0) printf("brir: loaded %s\n", brir);
+        else printf("brir: %s\n", be);
+    }
     pc_player_set_volume(p, volume, volume_hw);
     char err[512];
     if (pc_player_open(p, media, &cfg, 0, err, sizeof(err)) != 0) { fprintf(stderr, "open failed: %s\n", err); return 2; }

@@ -29,7 +29,15 @@ public sealed class Settings
     public bool upmixVideo { get; set; } = false;        // also files with a video track
     public int monoMode { get; set; } = 1;               // mono to surround (1.11.0): 0 off, 1 auto, 2 always
     public int monoAmountPct { get; set; } = 50;         // ...the room's level, 0..100
-    public bool monoHall { get; set; } = false;          // ...a hall instead of a room
+    // headphones (1.12.0): the "Headphones" Surround output, binaural from the speaker channels
+    public bool headphones { get; set; } = false;
+    public int hpModel { get; set; } = 0;                // 0 modelled room, 1 BRIR file
+    public int hpRoom { get; set; } = 1;                 // modelled: 0 small, 1 medium, 2 large
+    public int hpRoomPct { get; set; } = 50;             // modelled room level 0..100
+    public double hpBassDb { get; set; } = 0;            // -12..12
+    public string hpBrirPath { get; set; } = "";
+    public bool hpBrirEq { get; set; } = true;           // equalise the BRIR so a centred sound is flat
+    public int monoSize { get; set; } = 0;               // ...0 a room, 1 a small room (1.12.0; replaced monoHall)
     public double upmixSurroundDb { get; set; } = -3;    // -40 = rears off
     public double upmixCenter { get; set; } = 0.4;       // 0 phantom .. 1 locked to the centre speaker
     public double upmixWidth { get; set; } = 0.55;       // 0.5 = as recorded

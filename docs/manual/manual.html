@@ -479,8 +479,25 @@
       <td>Your amp and TV handle DTS and you prefer it.</td></tr>
     <tr><td><b>Multichannel PCM</b></td><td>Nothing is converted: 5.1 and 7.1 sources go out as uncompressed PCM in their own layout and sample rate.</td>
       <td>An AV receiver is connected <i>directly</i> by HDMI.</td></tr>
-    <tr><td><b>Off (stereo PCM)</b></td><td>Everything plays as ordinary stereo.</td><td>Headphones, computer speakers.</td></tr>
+    <tr><td><b>Off (stereo PCM)</b></td><td>Everything plays as ordinary stereo.</td><td>Computer speakers.</td></tr>
+    <tr><td><b>Headphones (virtual surround)</b> (1.12.0)</td><td>Surround through headphones: every speaker of a 5.1 or 7.1
+      soundtrack is placed around you (binaural), by the same engine as the Headphone Virtualiser app.</td><td>Any headphones.</td></tr>
   </table>
+  <p><b>Headphones.</b> Choose your headphones as the Audio Device, and <b>Headphones (virtual surround)</b> as the Surround
+    output. Dolby Digital and DTS tracks are decoded (there is no bitstream to headphones). Stereo music is upmixed to 5.1 first
+    when Stereo Upmix is on (for films with stereo sound, also tick "Also for videos"), so it is heard from speakers around
+    you; with the upmix off it plays as two speakers in front. The Headphones section then offers:</p>
+  <ul>
+    <li><b>Virtual room</b>: the built-in <i>Modelled room</i> (a head model with reflections and a reverb: Room size Small,
+      Medium or Large, and Room level, where 0% leaves only the head), or a <i>BRIR file</i>: a measurement of real speakers in a
+      real room, as used by HeSuVi (14-channel WAV), Impulcifer (its 14- or 16-channel files) or a 4-channel stereo pair, at any
+      sample rate. <b>Choose BRIR file…</b> loads one and remembers it; if a file can't be used, the reason is shown and the
+      modelled room plays. <b>Equalise the BRIR</b> makes a centred sound come out tonally flat; untick it for sets already
+      made for headphones.</li>
+    <li><b>Bass</b>: a gentle shelf at 100&nbsp;Hz, ±12&nbsp;dB, for headphones that are light or heavy in the bass.</li>
+    <li><b>Lip sync</b>: a BRIR adds about 21&nbsp;ms (one processing block); the player allows for it by itself, so the
+      Audio latency setting stays as it is for your amp.</li>
+  </ul>
   <ul>
     <li><b>Dolby Digital bitrate</b>: 384, 448 (DVD) or <b>640 kb/s</b> (Blu-ray, best). <b>DTS bitrate</b>: 1509 (full rate, best) or 754 kb/s.</li>
     <li><b>Pass native … tracks through untouched</b>: leave it on, so Dolby Digital (and DTS) tracks reach the amp exactly as they are in the file.
@@ -519,7 +536,7 @@
       differ left and right, which the upmix sends to the surround speakers, while voices and bass stay where they were. It
       switches on when the sound is mono (one channel, or left and right the same) and leaves stereo exactly as it is.
       <i>Always</i> adds the room to stereo too; <i>Off</i> never does. <b>Room amount</b> sets how loud the room is (at 50%
-      the surrounds sit about 12&nbsp;dB under the front speakers), and <b>Room sound</b> chooses a room or a longer hall.
+      the surrounds sit about 12&nbsp;dB under the front speakers), and <b>Room sound</b> chooses a room or a smaller, drier one.
       It adds atmosphere, not movement: nothing travels around you as in a real 5.1 mix.</li>
     <li><b>Surround level</b>: how loud the rear speakers are.</li>
     <li><b>Centre focus</b>: from <i>Phantom</i> (no centre speaker; the voice comes from between the front pair) to <i>Locked</i> (all of it in the centre).</li>

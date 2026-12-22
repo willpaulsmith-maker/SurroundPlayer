@@ -530,7 +530,7 @@ public sealed partial class MainWindow : Window
 
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
-        await new SettingsDialog(Model, Root.XamlRoot).ShowAsync();
+        await new SettingsDialog(Model, Root.XamlRoot, WinRT.Interop.WindowNative.GetWindowHandle(this)).ShowAsync();
         SizeArtwork();   // the album art size may have changed
         FocusPlayer();
     }

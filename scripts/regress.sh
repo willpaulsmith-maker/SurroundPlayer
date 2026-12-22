@@ -204,7 +204,8 @@ ms_check() { local r; r=$("$PY" -I "$W/mslev.py" "$2" "$3"); case "$r" in ok*) p
 run "$W/ms_mono.flac" "$W/ms0.raw" --mc-pcm --upmix && ms_check "mono, off: nothing in the surrounds" "$W/ms0.raw" 60,200
 run "$W/ms_mono.flac" "$W/ms1.raw" --mc-pcm --upmix --mono 1,50,0 && ms_check "mono, auto 50%: a room in the surrounds" "$W/ms1.raw" 9,16
 run "$W/ms_dual.flac" "$W/ms2.raw" --mc-pcm --upmix --mono 1,50,0 && ms_check "dual mono (left = right), auto 50%: found and given the room" "$W/ms2.raw" 9,16
-run "$W/ms_mono.flac" "$W/ms3.raw" --mc-pcm --upmix --mono 1,100,1 && ms_check "mono, auto 100% hall: louder room" "$W/ms3.raw" 5,11
+run "$W/ms_mono.flac" "$W/ms3.raw" --mc-pcm --upmix --mono 1,100,0 && ms_check "mono, auto 100%: louder room" "$W/ms3.raw" 5,11
+run "$W/ms_mono.flac" "$W/ms3s.raw" --mc-pcm --upmix --mono 1,50,1 && ms_check "mono, auto 50% small room" "$W/ms3s.raw" 9,18
 run "$W/ms_stereo.flac" "$W/ms4.raw" --mc-pcm --upmix && run "$W/ms_stereo.flac" "$W/ms5.raw" --mc-pcm --upmix --mono 1,100,1 && {
     cmp -s "$W/ms4.raw" "$W/ms5.raw" && pass "stereo, auto: left exactly as it was" || fail "stereo, auto: the output changed"
 }
@@ -213,6 +214,70 @@ run "$W/ms_stereo.flac" "$W/ms6.raw" --mc-pcm --upmix --mono 2,50,0 && {
 }
 run "$W/ms_mono.flac" "$W/ms7.raw" --mc-pcm --mono 2,100,0 && run "$W/ms_mono.flac" "$W/ms8.raw" --mc-pcm && {
     cmp -s "$W/ms7.raw" "$W/ms8.raw" && pass "upmix off: untouched (the stage only runs on the upmix)" || fail "upmix off: the output changed"
+}
+
+echo "Headphones (binaural from the speaker channels, the Headphone Virtualiser's engine)"
+cat > "$W/hpclick.py" <<'EOF2'
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read())
+def first(c):
+    x = a[c::2]; pk = max(abs(v) for v in x)
+    for i, v in enumerate(x):
+        if abs(v) > 0.3 * pk: return i, pk
+(il, pl), (ir, pr) = first(0), first(1)
+rule, base = sys.argv[2], int(sys.argv[3])
+ok = {'left': il < ir and pl > pr * 1.3, 'right': ir < il and pr > pl * 1.3,
+      'centre': abs(il - ir) <= 1 and abs(pl - pr) < 0.05 * pl}[rule] and min(il, ir) - base in range(0, 40)
+print(('ok ' if ok else 'BAD ') + 'left ear at +%d (peak %.3f), right ear at +%d (peak %.3f)' % (il - base, pl, ir - base, pr))
+EOF2
+hp_click() { local r; r=$("$PY" -I "$W/hpclick.py" "$2" "$3" "$4"); case "$r" in ok*) pass "$1: ${r#ok }";; *) fail "$1: ${r#BAD }";; esac; }
+for c in FL SR FC; do
+    e=""; for k in FL FR FC LFE SL SR; do if [ "$k" = "$c" ]; then e="$e|if(eq(n,48000),0.8,0)"; else e="$e|0"; fi; done
+    ff -f lavfi -i "aevalsrc='${e#|}':c=5.1(side):s=48000:d=3" -t 3 -c:a flac "$W/hp_$c.flac"
+done
+# a test BRIR set, 14 channels in HeSuVi order (the speaker's own side's ear earlier and louder)
+"$PY" -I - "$W/brir14.wav" <<'EOF2'
+import sys, struct, random, math
+fs = 48000; n = int(0.3 * fs); ch = 14; random.seed(3)
+ipsi = {0, 2, 4, 6, 7, 9, 11, 13}
+data = [[0.0] * n for _ in range(ch)]
+for c in range(ch):
+    dl, g = (int(0.0002 * fs), 0.9) if c in ipsi else (int(0.0006 * fs), 0.45)
+    if c in (6, 13): dl, g = int(0.0003 * fs), 0.7
+    data[c][dl] = g
+    for i in range(int(0.002 * fs), n): data[c][i] += random.gauss(0, 1) * 0.02 * math.exp(-i / (0.06 * fs))
+with open(sys.argv[1], 'wb') as f:
+    nb = n * ch * 4
+    f.write(b'RIFF' + struct.pack('<I', 36 + nb) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 3, ch, fs, fs * ch * 4, ch * 4, 32) + b'data' + struct.pack('<I', nb))
+    f.write(b''.join(struct.pack('<' + 'f' * ch, *[data[c][i] for c in range(ch)]) for i in range(n)))
+EOF2
+run "$W/hp_FL.flac" "$W/hp1.raw" --pcm --headphones 0 && {
+    hp_click "headphones, modelled: front left at the left ear first" "$W/hp1.raw" left 48000
+    grep -q "^output: Headphones: binaural from 5.1(side) 48000 Hz" "$W/log.txt" && pass "headphones: output described" || fail "headphones: $(grep '^output' "$W/log.txt")"
+}
+run "$W/hp_SR.flac" "$W/hp2.raw" --pcm --headphones 0 && hp_click "headphones, modelled: surround right at the right ear" "$W/hp2.raw" right 48000
+run "$W/hp_FC.flac" "$W/hp3.raw" --pcm --headphones 0 && hp_click "headphones, modelled: centre at both ears alike" "$W/hp3.raw" centre 48000
+run "$W/hp_FL.flac" "$W/hp4.raw" --pcm --headphones 1 --brir "$W/brir14.wav" && {
+    grep -q "^brir: loaded" "$W/log.txt" && pass "BRIR set loaded" || fail "BRIR: $(grep '^brir' "$W/log.txt")"
+    hp_click "headphones, BRIR: front left, after one 1024-sample block" "$W/hp4.raw" left 49024
+}
+run "$W/hp_SR.flac" "$W/hp5.raw" --pcm --headphones 1 --brir "$W/brir14.wav" && hp_click "headphones, BRIR: surround right" "$W/hp5.raw" right 49024
+run "$W/hp_FC.flac" "$W/hp6.raw" --pcm --headphones 1 --brir "$W/brir14.wav" && hp_click "headphones, BRIR: centre" "$W/hp6.raw" centre 49024
+ff -f lavfi -i "aevalsrc=0|0|0:s=48000:d=1" -t 1 -c:a pcm_f32le "$W/brir3.wav"
+run "$W/hp_FL.flac" "$W/hp7.raw" --pcm --headphones 1 --brir "$W/brir3.wav" && {
+    grep -q "^brir: .*3 channels" "$W/log.txt" && pass "a 3-channel file is refused as a BRIR set" || fail "bad BRIR: $(grep '^brir' "$W/log.txt")"
+    hp_click "refused BRIR: the modelled room instead" "$W/hp7.raw" left 48000
+}
+ff -i "$W/hp_FL.flac" -c:a ac3 -b:a 448k "$W/hp_ac3.ac3"
+run "$W/hp_ac3.ac3" "$W/hp8.raw" --headphones 0 && {
+    grep -q "^output: Headphones: binaural" "$W/log.txt" && pass "headphones: a Dolby Digital track is decoded, not passed through" || fail "headphones ac3: $(grep '^output' "$W/log.txt")"
+}
+run "$W/up_anti.flac" "$W/hp9.raw" --pcm --upmix --headphones 0 && {
+    grep -q "^output: Headphones: binaural from 5.1(side) (upmixed from stereo)" "$W/log.txt" && pass "headphones: stereo upmixed to 5.1 first" || fail "headphones upmix: $(grep '^output' "$W/log.txt")"
+}
+run "$W/up_centre.flac" "$W/hp10.raw" --pcm --headphones 0 && {
+    grep -q "^output: Headphones: binaural from stereo 48000 Hz" "$W/log.txt" && pass "headphones: stereo without the upmix, as two speakers" || fail "headphones stereo: $(grep '^output' "$W/log.txt")"
 }
 
 # latency: the dump starts with the graph's priming, stamped 2048 samples early, so the impulse

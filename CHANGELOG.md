@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.0] — 2026-12-22
+
+### Added
+- **Headphones (virtual surround)** (Windows): a fifth Surround output choice. The Headphone Virtualiser app's engine
+  places every speaker of a 5.1 / 7.1 soundtrack around you in headphones (binaural). Stereo is upmixed to 5.1 first when
+  Stereo Upmix is on. Settings ▸ Headphones: the built-in modelled room (size, level) or a BRIR file (HeSuVi 14-channel,
+  Impulcifer, a 4-channel stereo pair; with or without equalisation), and a bass shelf. The player allows for the
+  virtualiser's delay itself (about 21 ms with a BRIR), so lip sync needs no change. Dolby Digital and DTS tracks are
+  decoded for headphones.
+
+### Changed
+- **Mono recordings: Room or Small room.** The Hall was too much; a smaller, drier room takes its place.
+
 ## [1.11.0] — 2026-12-22
 
 ### Added

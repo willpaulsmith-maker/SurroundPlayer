@@ -168,6 +168,7 @@ public sealed partial class PlayerModel : Observable
         Native.pc_player_set_callbacks(_player, _videoCb, _eventCb, IntPtr.Zero);
         PushUpmix();
         PushLoudness();
+        InitHeadphones();
         DebugTrace.Log("model: device callback");
         Native.pc_set_device_change_callback(_deviceCb, IntPtr.Zero);
         DebugTrace.Log("model: list devices");
@@ -404,13 +405,33 @@ public sealed partial class PlayerModel : Observable
         if (Renderer != null) Renderer.Enabled = !VisualizerEnabled;
     }
 
-    /// The Settings dialog's "Surround output" choice: 0 Dolby Digital, 1 DTS, 2 multichannel PCM, 3 off (stereo PCM).
+    /// The Settings dialog's "Surround output" choice: 0 Dolby Digital, 1 DTS, 2 multichannel PCM, 3 off (stereo PCM),
+    /// 4 headphones (1.12.0; the others keep their values underneath).
     /// Sets the settings behind it together and reopens once (1.10.8; each setter used to reopen on its own, 2-3 times).
     public void SetSurroundOutput(int choice)
     {
+        bool hp = choice == 4;
+        if (hp)
+        {
+            if (_settings.headphones) return;
+            _settings.headphones = true;
+            _settings.Save();
+            PushHeadphones();
+            Raise(nameof(Headphones));
+            HeadphonesChanged?.Invoke();
+            if (_isOpen && Current != null) Play(Current, Position, !IsPlaying, CurrentAudioTrack);
+            return;
+        }
         bool mc = choice == 2, ac3 = choice is 0 or 1 ? true : choice == 2 ? _settings.ac3Enabled : false;
         int codec = choice is 0 or 1 ? choice : _settings.bitstreamCodec;
-        if (mc == _settings.multichannelPcm && ac3 == _settings.ac3Enabled && codec == _settings.bitstreamCodec) return;
+        if (!_settings.headphones && mc == _settings.multichannelPcm && ac3 == _settings.ac3Enabled && codec == _settings.bitstreamCodec) return;
+        if (_settings.headphones)
+        {
+            _settings.headphones = false;
+            PushHeadphones();
+            Raise(nameof(Headphones));
+            HeadphonesChanged?.Invoke();
+        }
         _settings.multichannelPcm = mc;
         _settings.ac3Enabled = ac3;
         _settings.bitstreamCodec = codec;
@@ -822,6 +843,7 @@ public sealed partial class PlayerModel : Observable
     {
         get
         {
+            if (OutputDescription.StartsWith("Headphones", StringComparison.Ordinal)) return "HEADPHONES";
             if (!OutputDescription.Contains("multichannel", StringComparison.Ordinal)) return "PCM";
             var parts = OutputDescription.Split(' ');
             return parts.Length > 1 ? "PCM " + parts[1].Split('(')[0] : "PCM";

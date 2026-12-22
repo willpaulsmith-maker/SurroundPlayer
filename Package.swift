@@ -24,7 +24,8 @@ let package = Package(
             name: "PlayerCore",
             path: "Sources/PlayerCore",
             cSettings: [
-                .unsafeFlags(["-I\(ffmpegPrefix)/include", "-O2", "-Wall", "-Wno-deprecated-declarations"])
+                .unsafeFlags(["-I\(ffmpegPrefix)/include", "-O2", "-Wall", "-Wno-deprecated-declarations"]),
+                .headerSearchPath("."),   // hp/ (the Headphone Virtualiser's engine) includes pc_loudness.h / pc_vocal.h from here
             ],
             linkerSettings: [
                 .unsafeFlags(["-L\(ffmpegPrefix)/lib"]),

@@ -248,10 +248,30 @@ PC_API int pc_player_vocal_state(PCPlayer *p);
 // Mono to surround (1.11.0): while the stereo upmix runs, give a mono recording a quiet room (early reflections and a
 // short tail, different left and right) that the upmix places in the surround speakers; the direct sound and the bass
 // stay as they were. mode 0 off, 1 auto (switched on for mono: one channel, or left and right the same), 2 always;
-// amount 0..100 % (the room's level); hall 0 room, 1 hall. Live, ramped. (pc_monosur.c)
-PC_API void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int hall);
+// amount 0..100 % (the room's level); small 0 a room, 1 a small room (1.12.0; was a hall). Live, ramped. (pc_monosur.c)
+PC_API void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int small);
 // -1 not running (mode off, nothing open, or not upmixing), 0 not adding (stereo found), 1 adding the room.
 PC_API int pc_player_mono_state(PCPlayer *p);
+
+// Headphones (1.12.0): the output becomes binaural stereo for headphones, made from the decoded speaker channels by the
+// Headphone Virtualiser's engine (hp/hp_virt.c): a source's own 5.1 / 7.1, or 5.1 from the stereo upmix when it is on,
+// or stereo as two speakers in front. Always decoded and shared PCM (no bitstream, no exclusive mode). The clock allows
+// for the virtualiser's delay (a BRIR's convolution block, ~21 ms at 48 kHz; none for the modelled room).
+typedef struct {
+    int enabled;     // 1: headphones. Takes effect at the next open (the app reopens)
+    int model;       // 0 the modelled room (head model + reflections + reverb), 1 the BRIR set (pc_player_load_brir)
+    int room;        // modelled room: 0 small, 1 medium, 2 large
+    int room_pct;    // 0..100: the modelled room's level (0 = head model only)
+    float bass_db;   // -12..+12: a low shelf at 100 Hz
+    int brir_eq;     // BRIR: equalise so a centred sound comes out flat (off for sets already made for headphones)
+} PCHeadphones;
+// Settings: live (except enabled), any thread.
+PC_API void pc_player_set_headphones(PCPlayer *p, const PCHeadphones *h);
+// Load a BRIR set (HeSuVi 14-channel WAV, Impulcifer's 16 channels, or a 4-channel stereo pair; any rate). NULL or "" clears
+// it. 0 on success; otherwise -1 and the reason in err. Checked and kept for every later open; used when model is 1.
+PC_API int pc_player_load_brir(PCPlayer *p, const char *path, char *err, int errlen);
+// -1 headphones not running, 0 the modelled room, 1 the BRIR set.
+PC_API int pc_player_headphones_state(PCPlayer *p);
 // The system volume the app follows (dB, 0 = full, <= -96 = silent). Applied last, and only where the system's own
 // volume doesn't act: AC3/DTS made by the player and exclusive PCM (not if pcm_hw: the device's own hardware volume
 // does it). Shared PCM and passthrough are never touched. Live, ramped; 0 (the default) = bit-exact. A change is

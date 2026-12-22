@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 enum { PC_MONO_OFF = 0, PC_MONO_AUTO = 1, PC_MONO_ALWAYS = 2 };
-enum { PC_MONO_ROOM = 0, PC_MONO_HALL = 1 };
+enum { PC_MONO_ROOM = 0, PC_MONO_SMALL = 1 };   // (1.12.0: a small room replaced the hall, which was too much)
 
 typedef struct PCMonoSur PCMonoSur;
 
@@ -28,7 +28,7 @@ PCMonoSur *pc_monosur_create(int sample_rate);
 void pc_monosur_free(PCMonoSur **m);
 void pc_monosur_reset(PCMonoSur *m);   // a seek or a new track: tails cleared, detection starts again
 // mode PC_MONO_*, amount 0..1 (the room's level; 1 = about as loud as a well-placed hall, still under the direct
-// sound), size PC_MONO_ROOM / PC_MONO_HALL. Live; the room ramps.
+// sound), size PC_MONO_ROOM / PC_MONO_SMALL. Live; the room ramps.
 void pc_monosur_set(PCMonoSur *m, int mode, double amount, int size);
 // Stereo float planar, in place. Off, or nothing to do: untouched (bit-exact).
 void pc_monosur_process(PCMonoSur *m, float *l, float *r, int n);

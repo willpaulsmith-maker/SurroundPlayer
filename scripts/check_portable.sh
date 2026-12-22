@@ -12,6 +12,7 @@ mkdir -p "$OUT"
 CFLAGS=(-std=c11 -O2 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -DPC_STUB_BACKENDS
         -ISources/PlayerCore -ISources/PlayerCore/include -I"$FF/include")
 SRCS=(Sources/PlayerCore/engine.c Sources/PlayerCore/pc_output.c Sources/PlayerCore/pc_subtitle.c Sources/PlayerCore/pc_upmix.c Sources/PlayerCore/pc_loudness.c Sources/PlayerCore/pc_vocal.c Sources/PlayerCore/pc_monosur.c Sources/PlayerCore/pc_disc.c Sources/PlayerCore/pc_trace.c
+      Sources/PlayerCore/hp/hp_virt.c Sources/PlayerCore/hp/hp_brir.c Sources/PlayerCore/hp/hp_upmix.c
       Sources/PlayerCore/platform/stub/audio_stub.c Sources/PlayerCore/platform/stub/video_stub.c
       Sources/PlayerCore/platform/apple/audio_coreaudio.c Sources/PlayerCore/platform/apple/video_apple.c)
 OBJS=()

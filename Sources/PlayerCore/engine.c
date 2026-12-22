@@ -16,6 +16,7 @@
 #include "pc_loudness.h"
 #include "pc_vocal.h"
 #include "pc_monosur.h"
+#include "hp/hp_virt.h"
 #include "pc_disc.h"
 #include "pc_trace.h"
 
@@ -294,6 +295,18 @@ struct PCPlayer {
     PCMonoSur *mono;        // mono to surround (audio thread), on the upmix's stereo input
     _Atomic int mono_mode, mono_amt, mono_size;   // pc_player_set_mono (amount in %)
     _Atomic int mono_on;    // pc_monosur_active after the last chunk
+    // headphones (1.12.0): the decoded speaker channels made binaural (hp/hp_virt.c, the Android Headphone
+    // Virtualiser's engine) for a stereo shared output. Settings and the BRIR: any thread, under upmix_lock (+ hp_gen,
+    // brir_gen). Chain: audio thread.
+    PCHeadphones hp_cfg;
+    int hp_gen, hp_seen;
+    float *brir; int brir_ch, brir_frames, brir_rate, brir_gen, brir_seen;
+    char brir_err[160];
+    HPChain *hp;
+    float *hp_out, *hp_dev; int hp_cap;
+    int dev_ch;             // the device's channels while the output is headphones (binaural in the first two)
+    int hp_brir_ok;         // the BRIR was accepted by the chain
+    _Atomic int hp_state;   // -1 off, 0 modelled room, 1 BRIR
     _Atomic int voc_pm;     // its amount in 1/1000 (0 = off), pc_player_set_vocal
     _Atomic int voc_where;  // pc_vocal_where after the last chunk, for pc_player_vocal_state
     _Atomic int voc_duck;   // turn the rest down under the voice (1, the default), pc_player_set_vocal_duck
@@ -387,6 +400,8 @@ PCPlayer *pc_player_create(void) {
     p->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     p->loud_gen_seen = -1;
+    p->hp_cfg = (PCHeadphones){ .enabled = 0, .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    atomic_store(&p->hp_state, -1);
     p->pre_now = 1.0f;
     p->vol_now = NAN;
     atomic_store(&p->voc_duck, 1);
@@ -404,6 +419,9 @@ void pc_player_set_callbacks(PCPlayer *p, PCVideoCallback vcb, PCEventCallback e
 void pc_player_destroy(PCPlayer *p) {
     if (!p) return;
     pc_player_close(p);
+    free(p->brir);
+    free(p->hp_out);
+    free(p->hp_dev);
     pc_mutex_destroy(&p->lock);
     pc_mutex_destroy(&p->tap_lock);
     pc_mutex_destroy(&p->upmix_lock);
@@ -831,10 +849,77 @@ static void volume_apply(PCPlayer *p, uint8_t **d, int n) {
     gain_ramp(want, &p->vol_now, d, n, p->out_fmt, p->out_layout.nb_channels);
 }
 
+// Headphones: pick up new settings or a new BRIR (audio thread; a new design takes a few ms, a BRIR longer).
+static void hp_update(PCPlayer *p) {
+    pc_mutex_lock(&p->upmix_lock);
+    int gen = p->hp_gen, bgen = p->brir_gen;
+    PCHeadphones h = p->hp_cfg;
+    float *brir = NULL; int bch = 0, bfr = 0, brate = 0;
+    if (bgen != p->brir_seen && p->brir) {
+        size_t sz = sizeof(float) * (size_t)p->brir_ch * p->brir_frames;
+        brir = malloc(sz);
+        if (brir) { memcpy(brir, p->brir, sz); bch = p->brir_ch; bfr = p->brir_frames; brate = p->brir_rate; }
+    }
+    pc_mutex_unlock(&p->upmix_lock);
+    if (gen == p->hp_seen && bgen == p->brir_seen) return;
+    int have_brir = 0;
+    if (bgen != p->brir_seen) {
+        char e[160] = "";
+        if (brir) have_brir = hp_set_brir(p->hp, brir, bch, bfr, brate, e, sizeof(e)) == 0;
+        free(brir);
+        p->brir_seen = bgen;
+        p->hp_brir_ok = have_brir;
+    }
+    HPSettings s = { 0 };
+    s.virt = 1;
+    s.room = h.room < 0 ? 0 : h.room > 2 ? 2 : h.room;
+    s.room_pct = h.room_pct < 0 ? 0 : h.room_pct > 100 ? 100 : h.room_pct;
+    s.bass_db = h.bass_db < -12 ? -12 : h.bass_db > 12 ? 12 : h.bass_db;
+    s.model = h.model == 1 && p->hp_brir_ok ? 1 : 0;
+    s.brir_eq = h.brir_eq != 0;
+    s.vocal_duck = 1;   // (the player's own vocal, pre-gain, upmix and loudness stages run before; the chain's are off)
+    PCLoudness off = { 0 };
+    hp_set(p->hp, &s, &off);
+    p->hp_seen = gen;
+    atomic_store(&p->hp_state, s.model);
+}
+
+// Headphones: n frames of speaker channels -> binaural, laid into the device's channels and written. The stamps are
+// moved back by the virtualiser's delay, so the clock (and the picture) follow what is heard.
+static int hp_write(PCPlayer *p, const float *in, int n, int serial) {
+    const int nch = p->out_layout.nb_channels, dch = p->dev_ch < 2 ? 2 : p->dev_ch;
+    uint64_t mask = p->out_layout.order == AV_CHANNEL_ORDER_NATIVE ? p->out_layout.u.mask : 0;
+    hp_update(p);
+    for (int off = 0; off < n;) {
+        int chunk = n - off > 4096 ? 4096 : n - off;
+        if (p->hp_cap < chunk) {
+            float *a = realloc(p->hp_out, sizeof(float) * 2 * 4096), *b = realloc(p->hp_dev, sizeof(float) * 8 * 4096);
+            if (a) p->hp_out = a;
+            if (b) p->hp_dev = b;
+            if (!a || !b) return 0;
+            p->hp_cap = 4096;
+        }
+        hp_process_mc(p->hp, in + (size_t)off * nch, nch, mask, p->hp_out, chunk);
+        const float *w = p->hp_out;
+        if (dch != 2) {   // a device set up with more speakers: the binaural pair in front left / right, the rest silent
+            int dc = dch > 8 ? 8 : dch;
+            memset(p->hp_dev, 0, sizeof(float) * dc * chunk);
+            for (int i = 0; i < chunk; i++) { p->hp_dev[dc * i] = p->hp_out[2 * i]; p->hp_dev[dc * i + 1] = p->hp_out[2 * i + 1]; }
+            w = p->hp_dev;
+        }
+        double pts = p->next_pts - (double)hp_latency(p->hp) / p->out_rate;
+        p->next_pts += (double)chunk / p->out_rate;
+        if (pc_out_write(p->out, (const uint8_t *)w, chunk * (dch > 8 ? 8 : dch) * 4, pts, &p->aq.serial, serial) < 0) return -1;
+        off += chunk;
+    }
+    return 0;
+}
+
 // Feed converted samples to the output path. Returns -1 if interrupted by a seek/close.
 static int deliver(PCPlayer *p, uint8_t **data, int n, int serial) {
     loud_apply(p, data, n);
     volume_apply(p, data, n);
+    if (p->mode == PC_MODE_PCM && p->hp) return hp_write(p, (const float *)data[0], n, serial);
     if (p->mode == PC_MODE_PCM) {
         int bpf = p->out_layout.nb_channels * 4;
         int off = 0;
@@ -1374,7 +1459,7 @@ static void describe_audio_stream(AVStream *st, char *buf, int len);
 // Gapless: would the next file (audio stream `*as`) play exactly the way the current one does?
 // Mirrors setup_audio's decisions without touching the device.
 static int gapless_ok(PCPlayer *p, AVFormatContext *nf, int *as) {
-    if (p->vstream >= 0 || p->plan_mode == PC_MODE_PASSTHROUGH || atomic_load(&p->n_sub) > 0 || !p->out) return 0;
+    if (p->vstream >= 0 || p->plan_mode == PC_MODE_PASSTHROUGH || atomic_load(&p->n_sub) > 0 || !p->out || p->hp) return 0;
     int n_aud = 0;
     for (unsigned i = 0; i < nf->nb_streams; i++) {
         AVStream *st = nf->streams[i];
@@ -1751,10 +1836,14 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
     PCUpmix up = upmix_settings(p);
     int up_src = up.enabled && src_ch >= 1 && src_ch <= 2 && (up.include_video || p->vstream < 0);
     p->upmixing = 0;
+    // headphones: always decoded, always shared stereo PCM (the binaural mix is made here)
+    pc_mutex_lock(&p->upmix_lock);
+    const int hp_on = p->hp_cfg.enabled;
+    pc_mutex_unlock(&p->upmix_lock);
 
     // Decide: PCM, pass the source's own compressed frames through, or transcode.
     int mode = PC_MODE_PCM;
-    if (cfg->bitstream_enabled) {
+    if (cfg->bitstream_enabled && !hp_on) {
         int native_ac3 = par->codec_id == AV_CODEC_ID_AC3 && par->sample_rate == 48000;
         // DTS core (incl. the core of DTS-HD, the packer strips extensions); not DTS Express (no core)
         int native_dts = dts && par->codec_id == AV_CODEC_ID_DTS && par->sample_rate == 48000 &&
@@ -1803,7 +1892,7 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
         }
     }
     PCStreamType pcm_type = PC_STREAM_PCM;
-    if (mode == PC_MODE_PCM && cfg->multichannel_pcm && (src_ch > 2 || up_src)) {
+    if (mode == PC_MODE_PCM && cfg->multichannel_pcm && !hp_on && (src_ch > 2 || up_src)) {
         // multichannel PCM, untouched: the source's own layout and rate, exclusive
         // (an upmixed stereo source: 5.1 at its own rate)
         PCDeviceFormat req = { 0 };
@@ -1853,10 +1942,31 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
             snprintf(p->info.output, sizeof(p->info.output), "PCM %d ch %d Hz -> %s%s", ch, p->out_rate,
                      pc_out_description(p->out), fallback);
     }
+    hp_free(p->hp);
+    p->hp = NULL;
+    atomic_store(&p->hp_state, -1);
+    if (hp_on && mode == PC_MODE_PCM) {
+        // the decoded audio stays in speaker channels (the source's own, or 5.1 from the upmix) up to deliver(), where
+        // the virtualiser turns it into two binaural channels for the device's front pair
+        p->dev_ch = p->out_layout.nb_channels;
+        av_channel_layout_uninit(&p->out_layout);
+        if (up_src) av_channel_layout_copy(&p->out_layout, &(AVChannelLayout)AV_CHANNEL_LAYOUT_5POINT1);
+        else if (src_ch > 2 && par->ch_layout.order == AV_CHANNEL_ORDER_NATIVE && src_ch <= 8)
+            av_channel_layout_copy(&p->out_layout, &par->ch_layout);
+        else if (src_ch > 2) av_channel_layout_default(&p->out_layout, FFMIN(src_ch, 8));
+        else av_channel_layout_copy(&p->out_layout, &(AVChannelLayout)AV_CHANNEL_LAYOUT_STEREO);
+        p->hp = hp_create(p->out_rate);
+        p->hp_seen = p->brir_seen = -1;   // settings and the BRIR at the first chunk
+        char lay[64] = "";
+        av_channel_layout_describe(&p->out_layout, lay, sizeof(lay));
+        snprintf(p->info.output, sizeof(p->info.output), "Headphones: binaural from %s%s %d Hz -> %s%s", lay,
+                 up_src ? (src_ch == 1 ? " (upmixed from mono)" : " (upmixed from stereo)") : "", p->out_rate,
+                 pc_out_description(p->out), fallback);
+    }
     // provisional (the descriptions below use it); checked once the output format is final
-    p->upmixing = up_src && (mode == PC_MODE_TRANSCODE || pcm_type == PC_STREAM_PCM_EXCLUSIVE);
+    p->upmixing = up_src && (mode == PC_MODE_TRANSCODE || pcm_type == PC_STREAM_PCM_EXCLUSIVE || p->hp);
     if (mode == PC_MODE_PCM) {
-        if (pcm_type == PC_STREAM_PCM_EXCLUSIVE && p->upmixing) {
+        if (pcm_type == PC_STREAM_PCM_EXCLUSIVE && p->upmixing && !p->hp) {
             char lay[64] = "";
             av_channel_layout_describe(&p->out_layout, lay, sizeof(lay));
             snprintf(p->info.output, sizeof(p->info.output), "PCM %s %d Hz (upmixed from %s) -> %s%s", lay, p->out_rate,
@@ -2208,6 +2318,9 @@ static void close_internal(PCPlayer *p, int keep_out) {
     avcodec_free_context(&p->aenc);
     pc_upmix_free(&p->um);
     pc_loud_free(&p->loud);
+    hp_free(p->hp);
+    p->hp = NULL;
+    atomic_store(&p->hp_state, -1);
     pc_vocal_free(&p->vocal);
     pc_monosur_free(&p->mono);
     av_frame_free(&p->um_frame);
@@ -2345,16 +2458,116 @@ int pc_player_vocal_state(PCPlayer *p) {
     return atomic_load(&p->voc_where);
 }
 
-void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int hall) {
+void pc_player_set_mono(PCPlayer *p, int mode, int amount_pct, int small) {
     if (!p) return;
     atomic_store(&p->mono_mode, mode < 0 ? 0 : mode > 2 ? 2 : mode);
     atomic_store(&p->mono_amt, amount_pct < 0 ? 0 : amount_pct > 100 ? 100 : amount_pct);
-    atomic_store(&p->mono_size, hall ? 1 : 0);
+    atomic_store(&p->mono_size, small ? 1 : 0);
 }
 
 int pc_player_mono_state(PCPlayer *p) {
     if (!p || !p->is_open || !p->upmixing || atomic_load(&p->mono_mode) == 0) return -1;
     return atomic_load(&p->mono_on);
+}
+
+void pc_player_set_headphones(PCPlayer *p, const PCHeadphones *h) {
+    if (!p || !h) return;
+    pc_mutex_lock(&p->upmix_lock);
+    p->hp_cfg = *h;
+    p->hp_gen++;
+    pc_mutex_unlock(&p->upmix_lock);
+}
+
+int pc_player_headphones_state(PCPlayer *p) {
+    if (!p || !p->is_open || !p->hp) return -1;
+    return atomic_load(&p->hp_state);
+}
+
+// A BRIR set from any audio file FFmpeg reads (HeSuVi 14-channel WAV, Impulcifer's 16, a stereo pair: 4): decoded
+// whole (up to 4 s, the virtualiser trims it), at its own rate (the virtualiser resamples).
+int pc_player_load_brir(PCPlayer *p, const char *path, char *err, int errlen) {
+    if (!p) return -1;
+    if (!path || !*path) {   // none: back to the modelled room
+        pc_mutex_lock(&p->upmix_lock);
+        free(p->brir); p->brir = NULL; p->brir_ch = p->brir_frames = 0; p->brir_gen++;
+        pc_mutex_unlock(&p->upmix_lock);
+        return 0;
+    }
+    AVFormatContext *fc = NULL;
+    AVCodecContext *dc = NULL;
+    AVPacket *pk = av_packet_alloc();
+    AVFrame *fr = av_frame_alloc();
+    float *buf = NULL; int ch = 0, rate = 0, frames = 0, cap = 0, rc = -1;
+    if (avformat_open_input(&fc, path, NULL, NULL) < 0 || avformat_find_stream_info(fc, NULL) < 0) {
+        snprintf(err, errlen, "Couldn't open the file"); goto done;
+    }
+    int si = av_find_best_stream(fc, AVMEDIA_TYPE_AUDIO, -1, -1, NULL, 0);
+    if (si < 0) { snprintf(err, errlen, "No audio in the file"); goto done; }
+    const AVCodec *codec = avcodec_find_decoder(fc->streams[si]->codecpar->codec_id);
+    if (!codec || !(dc = avcodec_alloc_context3(codec)) ||
+        avcodec_parameters_to_context(dc, fc->streams[si]->codecpar) < 0 || avcodec_open2(dc, codec, NULL) < 0) {
+        snprintf(err, errlen, "Can't decode this file's audio"); goto done;
+    }
+    ch = dc->ch_layout.nb_channels; rate = dc->sample_rate;
+    if (ch < 2 || ch > 16 || rate < 8000) { snprintf(err, errlen, "%d channels at %d Hz: not a BRIR set", ch, rate); goto done; }
+    const int max = rate * 4;
+    for (int eof = 0; !eof && frames < max;) {
+        int r = av_read_frame(fc, pk);
+        if (r < 0) { eof = 1; avcodec_send_packet(dc, NULL); }
+        else if (pk->stream_index == si) avcodec_send_packet(dc, pk);
+        av_packet_unref(pk);
+        while (avcodec_receive_frame(dc, fr) >= 0) {
+            int n = fr->nb_samples;
+            if (frames + n > max) n = max - frames;
+            if (n > 0 && frames + n > cap) {
+                int nc = (frames + n) * 2;
+                float *nb = realloc(buf, sizeof(float) * (size_t)ch * nc);
+                if (!nb) { snprintf(err, errlen, "Out of memory"); av_frame_unref(fr); goto done; }
+                buf = nb; cap = nc;
+            }
+            for (int i = 0; i < n; i++)
+                for (int c = 0; c < ch; c++) {
+                    const int pl = av_sample_fmt_is_planar(fr->format);
+                    const uint8_t *src = pl ? fr->extended_data[c] : fr->extended_data[0];
+                    const int idx = pl ? i : i * ch + c;
+                    float v;
+                    switch (av_get_packed_sample_fmt(fr->format)) {
+                    case AV_SAMPLE_FMT_FLT: v = ((const float *)src)[idx]; break;
+                    case AV_SAMPLE_FMT_DBL: v = (float)((const double *)src)[idx]; break;
+                    case AV_SAMPLE_FMT_S16: v = ((const int16_t *)src)[idx] / 32768.0f; break;
+                    case AV_SAMPLE_FMT_S32: v = (float)(((const int32_t *)src)[idx] / 2147483648.0); break;
+                    case AV_SAMPLE_FMT_U8: v = (((const uint8_t *)src)[idx] - 128) / 128.0f; break;
+                    default: v = 0;
+                    }
+                    buf[(size_t)(frames + i) * ch + c] = v;
+                }
+            frames += n > 0 ? n : 0;
+            av_frame_unref(fr);
+        }
+    }
+    if (frames < 64) { snprintf(err, errlen, "The file is too short"); goto done; }
+    // check it now (the same parser the chain uses), so the app can say at once if the file isn't a BRIR set
+    {
+        HPChain *t = hp_create(48000);
+        char e[160] = "";
+        int ok = t && hp_set_brir(t, buf, ch, frames, rate, e, sizeof(e)) == 0;
+        hp_free(t);
+        if (!ok) { snprintf(err, errlen, "%s", e[0] ? e : "Not a BRIR set"); goto done; }
+    }
+    pc_mutex_lock(&p->upmix_lock);
+    free(p->brir);
+    p->brir = buf; buf = NULL;
+    p->brir_ch = ch; p->brir_frames = frames; p->brir_rate = rate;
+    p->brir_gen++;
+    pc_mutex_unlock(&p->upmix_lock);
+    rc = 0;
+done:
+    free(buf);
+    av_frame_free(&fr);
+    av_packet_free(&pk);
+    avcodec_free_context(&dc);
+    avformat_close_input(&fc);
+    return rc;
 }
 
 void pc_player_set_volume(PCPlayer *p, float db, int pcm_hw) {

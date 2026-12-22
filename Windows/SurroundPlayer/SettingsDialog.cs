@@ -49,10 +49,13 @@ public sealed class SettingsDialog : ContentDialog
     private static readonly int[] Crossovers = { 60, 80, 100, 120, 150, 200, 250 };
     private static readonly int[] Highcuts = { 0, 4000, 6000, 7000, 8000, 10000, 12000, 16000 };
 
-    public SettingsDialog(PlayerModel model, XamlRoot root)
+    private readonly IntPtr _owner;   // the main window (for the BRIR file dialog)
+
+    public SettingsDialog(PlayerModel model, XamlRoot root, IntPtr owner = default)
     {
         _m = model;
         XamlRoot = root;
+        _owner = owner;
         Title = "Settings";
         CloseButtonText = "Done";
         DefaultButton = ContentDialogButton.Close;
@@ -61,6 +64,7 @@ public sealed class SettingsDialog : ContentDialog
         _codec.Items.Add("DTS bitstream (transcoded)");
         _codec.Items.Add("Multichannel PCM (no transcoding, HDMI to an AV receiver)");
         _codec.Items.Add("Off (stereo PCM)");
+        _codec.Items.Add("Headphones (virtual surround)");
         foreach (var s in new[] { "384 kb/s", "448 kb/s (DVD)", "640 kb/s (Blu-ray, best)" }) _ac3Rate.Items.Add(s);
         foreach (var s in new[] { "1509 kb/s (full rate, best)", "754 kb/s (half rate)" }) _dtsRate.Items.Add(s);
 
@@ -81,6 +85,7 @@ public sealed class SettingsDialog : ContentDialog
             "mode, as Kodi does). The TV only has to forward it over optical to the amp. Stereo sources play as PCM unless " +
             "the option above is on; turn it on if your amp drops out when switching between PCM and surround."));
         panel.Children.Add(_dtsNote);
+        BuildHeadphones(panel);
         BuildUpmix(panel);
         BuildTone(panel);
         panel.Children.Add(Section("Visualiser"));
@@ -138,7 +143,7 @@ public sealed class SettingsDialog : ContentDialog
         _codec.SelectionChanged += (_, _) =>
         {
             if (_loading || _codec.SelectedIndex < 0) return;
-            _m.SetSurroundOutput(Math.Min(_codec.SelectedIndex, 3));   // one reopen (1.10.8)
+            _m.SetSurroundOutput(Math.Min(_codec.SelectedIndex, 4));   // one reopen (1.10.8)
             Load();
         };
         _ac3Rate.SelectionChanged += (_, _) => { if (!_loading) _m.Ac3Bitrate = new[] { 384, 448, 640 }[_ac3Rate.SelectedIndex]; };
@@ -164,8 +169,11 @@ public sealed class SettingsDialog : ContentDialog
         _deviceNote.Text = dev == null ? "" : dev.CanBitstream
             ? $"{dev.Name} is a digital output: Dolby Digital / DTS bitstreaming is available."
             : $"{dev.Name} is not a digital output, so PCM is always used (bitstream would play as noise).";
-        bool mc = _m.MultichannelPcm, off = !mc && !_m.Ac3Enabled;
-        _codec.SelectedIndex = mc ? 2 : off ? 3 : _m.BitstreamCodec == 1 ? 1 : 0;
+        bool hp = _m.Headphones;
+        bool mc = !hp && _m.MultichannelPcm, off = hp || (!mc && !_m.Ac3Enabled);
+        _codec.SelectedIndex = hp ? 4 : mc ? 2 : off ? 3 : _m.BitstreamCodec == 1 ? 1 : 0;
+        _hpPanel.Visibility = hp ? Visibility.Visible : Visibility.Collapsed;
+        LoadHeadphones();
         _ac3Rate.SelectedIndex = _m.Ac3Bitrate switch { 384 => 0, 448 => 1, _ => 2 };
         _dtsRate.SelectedIndex = _m.DtsBitrate < 1000 ? 1 : 0;
         bool dts = !mc && !off && _m.BitstreamCodec == 1, ac3 = !mc && !off && !dts;
@@ -184,6 +192,99 @@ public sealed class SettingsDialog : ContentDialog
         LoadUpmix();
         LoadLoudness();
         _loading = false;
+    }
+
+    // ------------------------------------------------------------------ headphones (1.12.0)
+
+    private readonly StackPanel _hpPanel = new() { Spacing = 10 };
+    private readonly ComboBox _hpModel = new() { Header = "Virtual room", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly ComboBox _hpRoom = new() { Header = "Room size", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Slider _hpRoomPct = new() { Header = "Room level", Minimum = 0, Maximum = 100, StepFrequency = 5, IsThumbToolTipEnabled = false };
+    private readonly TextBlock _hpRoomPctText = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
+    private readonly Slider _hpBass = new() { Header = "Bass", Minimum = -12, Maximum = 12, StepFrequency = 0.5, IsThumbToolTipEnabled = false };
+    private readonly TextBlock _hpBassText = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
+    private readonly TextBlock _hpBrirText = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly Button _hpBrirChoose = new() { Content = "Choose BRIR file…" };
+    private readonly Button _hpBrirClear = new() { Content = "Clear" };
+    private readonly CheckBox _hpBrirEq = new() { Content = "Equalise the BRIR (untick for sets already made for headphones)" };
+    private readonly StackPanel _hpModelled = new() { Spacing = 10 }, _hpBrir = new() { Spacing = 10 };
+
+    private static Grid SliderRow(Slider s, TextBlock t)
+    {
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(s);
+        Grid.SetColumn(t, 1);
+        row.Children.Add(t);
+        return row;
+    }
+
+    private void BuildHeadphones(StackPanel panel)
+    {
+        _hpModel.Items.Add("Modelled room (built in)");
+        _hpModel.Items.Add("BRIR file (HeSuVi / Impulcifer)");
+        foreach (var r in new[] { "Small", "Medium", "Large" }) _hpRoom.Items.Add(r);
+        _hpPanel.Children.Add(Section("Headphones"));
+        _hpPanel.Children.Add(_hpModel);
+        _hpModelled.Children.Add(_hpRoom);
+        _hpModelled.Children.Add(SliderRow(_hpRoomPct, _hpRoomPctText));
+        _hpPanel.Children.Add(_hpModelled);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        buttons.Children.Add(_hpBrirChoose);
+        buttons.Children.Add(_hpBrirClear);
+        _hpBrir.Children.Add(_hpBrirText);
+        _hpBrir.Children.Add(buttons);
+        _hpBrir.Children.Add(_hpBrirEq);
+        _hpPanel.Children.Add(_hpBrir);
+        _hpPanel.Children.Add(SliderRow(_hpBass, _hpBassText));
+        _hpPanel.Children.Add(Note(
+            "Surround through headphones: each speaker of a 5.1 or 7.1 soundtrack is placed around you, the way the Headphone " +
+            "Virtualiser app does it. Stereo music is upmixed to 5.1 first when Stereo Upmix is on (with \"Also for videos\" for " +
+            "films with stereo sound); otherwise it plays as two speakers in front of you. Choose your headphones as the Audio " +
+            "Device above. A BRIR file is a measurement of real speakers in a real room (HeSuVi 14-channel WAV, Impulcifer, or a " +
+            "4-channel stereo pair). Lip sync allows for the extra delay by itself."));
+        panel.Children.Add(_hpPanel);
+
+        _hpModel.SelectionChanged += (_, _) => { if (!_loading && _hpModel.SelectedIndex >= 0) { _m.HpModel = _hpModel.SelectedIndex; LoadHeadphones(); } };
+        _hpRoom.SelectionChanged += (_, _) => { if (!_loading && _hpRoom.SelectedIndex >= 0) _m.HpRoom = _hpRoom.SelectedIndex; };
+        _hpRoomPct.ValueChanged += (_, e) => { if (!_loading) _m.HpRoomPct = e.NewValue; _hpRoomPctText.Text = e.NewValue < 1 ? "Head only" : $"{e.NewValue:0} %"; };
+        _hpBass.ValueChanged += (_, e) => { if (!_loading) _m.HpBassDb = e.NewValue; _hpBassText.Text = Math.Abs(e.NewValue) < 0.25 ? "Flat" : $"{e.NewValue:+0.0;-0.0} dB"; };
+        _hpBrirEq.Click += (_, _) => { if (!_loading) _m.HpBrirEq = _hpBrirEq.IsChecked == true; };
+        _hpBrirChoose.Click += async (_, _) =>
+        {
+            List<string> paths;
+            try { paths = FileDialogs.Open(_owner, "Choose a BRIR file", folders: false, multiple: false, new[] { ("BRIR (WAV)", "*.wav"), ("All files", "*.*") }); }
+            catch (Exception ex) { _hpBrirText.Text = $"The file dialog didn't open ({ex.Message})"; return; }
+            if (paths.Count == 0) return;
+            _hpBrirText.Text = "Loading…";
+            await _m.SetBrirFile(paths[0]);
+            LoadHeadphones();
+        };
+        _hpBrirClear.Click += async (_, _) => { await _m.SetBrirFile(null); LoadHeadphones(); };
+    }
+
+    private void LoadHeadphones()
+    {
+        bool wasLoading = _loading;
+        _loading = true;
+        _hpModel.SelectedIndex = _m.HpModel;
+        _hpRoom.SelectedIndex = _m.HpRoom;
+        _hpRoomPct.Value = _m.HpRoomPct;
+        _hpRoomPctText.Text = _m.HpRoomPct < 1 ? "Head only" : $"{_m.HpRoomPct:0} %";
+        _hpBass.Value = _m.HpBassDb;
+        _hpBassText.Text = Math.Abs(_m.HpBassDb) < 0.25 ? "Flat" : $"{_m.HpBassDb:+0.0;-0.0} dB";
+        _hpBrirEq.IsChecked = _m.HpBrirEq;
+        bool brir = _m.HpModel == 1;
+        _hpModelled.Visibility = brir ? Visibility.Collapsed : Visibility.Visible;
+        _hpBrir.Visibility = brir ? Visibility.Visible : Visibility.Collapsed;
+        string name = _m.HpBrirPath.Length == 0 ? "" : System.IO.Path.GetFileName(_m.HpBrirPath);
+        _hpBrirText.Text = _m.HpBrirPath.Length == 0 ? "No BRIR file chosen: the modelled room plays until you choose one."
+                         : _m.HpBrirStatus == "loaded" ? $"Using {name}."
+                         : _m.HpBrirStatus.Length == 0 ? $"{name} (loading…)"
+                         : $"{name} can't be used: {_m.HpBrirStatus}. The modelled room plays instead.";
+        _hpBrirClear.IsEnabled = _m.HpBrirPath.Length > 0;
+        _loading = wasLoading;
     }
 
     // ------------------------------------------------------------------ stereo upmix
@@ -224,7 +325,7 @@ public sealed class SettingsDialog : ContentDialog
         _monoMode.Items.Add("Automatic (when the sound is mono)");
         _monoMode.Items.Add("Always (also for stereo)");
         _monoSize.Items.Add("Room");
-        _monoSize.Items.Add("Hall");
+        _monoSize.Items.Add("Small room");
         _upmixControls.Children.Add(_monoMode);
         var monoRow = new Grid { ColumnSpacing = 8 };
         monoRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -240,7 +341,7 @@ public sealed class SettingsDialog : ContentDialog
             "Automatic switches it on when the sound is mono (one channel, or left and right the same) and leaves stereo alone. " +
             "It adds atmosphere, not movement: nothing will travel around the room."));
         _monoMode.SelectionChanged += (_, _) => { if (!_loading && _monoMode.SelectedIndex >= 0) { _m.MonoMode = _monoMode.SelectedIndex; ShowMono(); } };
-        _monoSize.SelectionChanged += (_, _) => { if (!_loading && _monoSize.SelectedIndex >= 0) _m.MonoHall = _monoSize.SelectedIndex == 1; };
+        _monoSize.SelectionChanged += (_, _) => { if (!_loading && _monoSize.SelectedIndex >= 0) _m.MonoSmall = _monoSize.SelectedIndex == 1; };
         _monoAmount.ValueChanged += (_, e) =>
         {
             if (!_loading) _m.MonoAmountPct = e.NewValue;
@@ -479,7 +580,7 @@ public sealed class SettingsDialog : ContentDialog
         _loading = true;
         _upmixVideo.IsChecked = _m.UpmixIncludeVideo;
         _monoMode.SelectedIndex = _m.MonoMode;
-        _monoSize.SelectedIndex = _m.MonoHall ? 1 : 0;
+        _monoSize.SelectedIndex = _m.MonoSmall ? 1 : 0;
         _monoAmount.Value = _m.MonoAmountPct;
         _monoAmountLabel.Text = _m.MonoAmountPct < 1 ? "Off" : $"{_m.MonoAmountPct:0} %";
         ShowMono();

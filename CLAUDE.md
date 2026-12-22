@@ -400,6 +400,25 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
   regress "Mono to surround". App: `MonoMode` / `MonoAmountPct` / `MonoHall` (keys `monoMode` 1, `monoAmountPct` 50,
   `monoHall`), pushed in `PushLoudness`; Settings ▸ Stereo Upmix: mode box, amount slider, Room/Hall box. No badge (detection
   settles after the badge is drawn). The Mac app has no controls (engine default off). Not heard by ear.
+- **Headphones (1.12.0, 2026-12-22, Windows app; engine portable):** `Sources/PlayerCore/hp/` = the Android Headphone
+  Virtualiser's `hp_virt.c/h`, `hp_brir.c/h`, `hp_upmix.c/h`, `hp_thread.h` (identical to iso226-loudness-eq branch android
+  `headphones/app/src/main/cpp/`; keep them in step; they include pc_loudness.h / pc_vocal.h from PlayerCore, which are the
+  same files: Package.swift has `.headerSearchPath(".")`). `hp_thread.h` maps pthread mutexes to CRITICAL_SECTION on
+  Windows; `near` is a windows.h macro (renamed `nrst`); `hp_latency()` = a BRIR's convolution block (1024 at 48 kHz, 2048
+  above 50 kHz), 0 for the modelled room. Engine: `PCHeadphones` / `pc_player_set_headphones` (under upmix_lock + hp_gen;
+  `enabled` read at open), `pc_player_load_brir` (FFmpeg-decoded, <= 4 s, checked with a throwaway chain; under upmix_lock +
+  brir_gen), `pc_player_headphones_state`. setup_audio: headphones force PCM shared (no bitstream / passthrough / exclusive),
+  then `p->out_layout` becomes the *speaker* layout (5.1(side) when upmixing, the source's own <= 8 ch, else stereo) while
+  `dev_ch` keeps the device's; `upmixing` is allowed with `p->hp`. `deliver` -> `hp_write`: `hp_update` (settings / BRIR at
+  gen changes, on the audio thread), `hp_process_mc` per 4096 frames, binaural into the device's FL/FR (others silent), pts
+  stamped `next_pts - hp_latency/rate` so the clock and video follow what is heard. Chain's own pre-gain / vocal / upmix /
+  loudness are off (the player's run before). No reset on seek (tails continue). `gapless_ok` refuses with `p->hp`.
+  `pcdump --headphones MODEL[,ROOM[,PCT[,BASS]]] --brir F`; regress "Headphones" (click arrival per ear for FL / SR / FC,
+  modelled and a synthetic HeSuVi BRIR (+1024 samples), a refused 3-ch file, AC3 decoded, the upmix route, stereo).
+  App: `PlayerModel.Headphones.cs` (`SetSurroundOutput(4)`, `hp*` settings keys, `SetBrirFile` off the UI thread,
+  `InitHeadphones` at start), Settings ▸ Headphones (`BuildHeadphones`; SettingsDialog takes the owner hwnd for
+  FileDialogs), badge "HEADPHONES". Mono to surround: Room / Small room (`monoSize`; PC_MONO_SMALL replaced the hall).
+  Not heard by ear; the clock compensation is reasoned, not measured on a device.
 - **Audio tracks:** `PCConfig.audio_track`. Both apps: labelled track menu in the
   controls bar (shown when a file has >1 track) and the A key cycles. pcdump has `--track N`.
 - **Subtitles (engine, 2026-11-19):** `pc_subtitle.c` (portable). Tracks = subtitle streams

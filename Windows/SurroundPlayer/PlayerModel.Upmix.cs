@@ -98,7 +98,7 @@ public sealed partial class PlayerModel
     /// Mono to surround (1.11.0): 0 off, 1 automatic (mono recordings), 2 always. Works on the upmix's input.
     public int MonoMode { get => _settings.monoMode; set { var v = Math.Clamp(value, 0, 2); SetLoud(() => _settings.monoMode = v, _settings.monoMode != v); } }
     public double MonoAmountPct { get => _settings.monoAmountPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetLoud(() => _settings.monoAmountPct = v, _settings.monoAmountPct != v); } }
-    public bool MonoHall { get => _settings.monoHall; set => SetLoud(() => _settings.monoHall = value, _settings.monoHall != value); }
+    public bool MonoSmall { get => _settings.monoSize == 1; set => SetLoud(() => _settings.monoSize = value ? 1 : 0, (_settings.monoSize == 1) != value); }
     /// pc_player_mono_state: -1 not running, 0 stereo found (nothing added), 1 adding the room.
     public int MonoState => _isOpen ? Native.pc_player_mono_state(_player) : -1;
     /// Turn the rest down while there is a voice (on), or only lift the voice (off).
@@ -199,7 +199,7 @@ public sealed partial class PlayerModel
         Native.pc_player_set_pregain(_player, Math.Clamp(_settings.preGainDb, -12, 0));
         Native.pc_player_set_vocal(_player, _settings.vocalEnabled ? Math.Clamp(_settings.vocalAmountPct, 0, 200) : 0);
         Native.pc_player_set_vocal_duck(_player, _settings.vocalDuck ? 1 : 0);
-        Native.pc_player_set_mono(_player, Math.Clamp(_settings.monoMode, 0, 2), Math.Clamp(_settings.monoAmountPct, 0, 100), _settings.monoHall ? 1 : 0);
+        Native.pc_player_set_mono(_player, Math.Clamp(_settings.monoMode, 0, 2), Math.Clamp(_settings.monoAmountPct, 0, 100), _settings.monoSize == 1 ? 1 : 0);
         bool follow = _settings.loudFollowVolume;
         Native.pc_player_set_volume(_player, !follow ? 0 : _volume.Muted ? -96 : _volume.Db, follow && _volume.Hardware ? 1 : 0);
     }

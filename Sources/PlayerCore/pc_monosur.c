@@ -31,8 +31,8 @@ static const float er_ms_r[NER] = { 9, 15, 23, 31, 41, 53 }, er_gr[NER] = { 0.48
 static const float fdn_ms[NFDN] = { 31.3f, 37.9f, 43.1f, 49.7f };
 
 static void build(PCMonoSur *m) {
-    const int hall = m->size == PC_MONO_HALL;
-    const float scale = hall ? 1.8f : 1.0f, rt60 = hall ? 1.9f : 0.7f, pre_ms = hall ? 25.0f : 10.0f;
+    const int small = m->size == PC_MONO_SMALL;
+    const float scale = small ? 0.6f : 1.0f, rt60 = small ? 0.4f : 0.7f, pre_ms = small ? 5.0f : 10.0f;
     const float fs = (float)m->fs;
     for (int i = 0; i < NER; i++) {
         m->er_l[i] = (int)((pre_ms + er_ms_l[i] * scale) * fs / 1000.0f);
@@ -47,7 +47,7 @@ static void build(PCMonoSur *m) {
         m->fd_g[i] = powf(10.0f, -3.0f * len / (rt60 * fs));   // -60 dB after rt60 seconds
         m->fd_pos[i] = 0;
     }
-    m->damp = hall ? 0.30f : 0.40f;            // one-pole low-pass in the loop: a darker, more natural tail
+    m->damp = small ? 0.45f : 0.40f;           // one-pole low-pass in the loop: a darker, more natural tail
     m->built_size = m->size;
 }
 
@@ -56,7 +56,7 @@ PCMonoSur *pc_monosur_create(int sample_rate) {
     PCMonoSur *m = calloc(1, sizeof(*m));
     if (!m) return NULL;
     m->fs = sample_rate;
-    m->dl_len = (int)(0.2 * sample_rate) + 1;  // longest: hall pre-delay + last reflection ~ 0.12 s
+    m->dl_len = (int)(0.2 * sample_rate) + 1;  // room: pre-delay + last reflection ~ 0.07 s (room to spare)
     m->dl = calloc((size_t)m->dl_len, sizeof(float));
     for (int i = 0; i < NFDN; i++) {
         int cap = (int)(fdn_ms[i] * 1.8f * sample_rate / 1000.0f) + 2;
@@ -105,7 +105,7 @@ void pc_monosur_set(PCMonoSur *m, int mode, double amount, int size) {
     if (!m) return;
     m->mode = mode < PC_MONO_OFF ? PC_MONO_OFF : mode > PC_MONO_ALWAYS ? PC_MONO_ALWAYS : mode;
     m->amount = amount < 0 ? 0 : amount > 1 ? 1 : amount;
-    m->size = size == PC_MONO_HALL ? PC_MONO_HALL : PC_MONO_ROOM;
+    m->size = size == PC_MONO_SMALL ? PC_MONO_SMALL : PC_MONO_ROOM;
     if (m->mode == PC_MONO_ALWAYS) m->active = 1;
     if (m->mode == PC_MONO_OFF) m->active = 0;
 }
