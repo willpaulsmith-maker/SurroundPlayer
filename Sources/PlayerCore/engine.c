@@ -16,6 +16,7 @@
 #include "pc_loudness.h"
 #include "pc_vocal.h"
 #include "pc_monosur.h"
+#include "pc_xtc.h"
 #include "hp/hp_virt.h"
 #include "pc_disc.h"
 #include "pc_trace.h"
@@ -306,6 +307,8 @@ struct PCPlayer {
     float *hp_out, *hp_dev; int hp_cap;
     int dev_ch;             // the device's channels while the output is headphones (binaural in the first two)
     int hp_brir_ok;         // the BRIR was accepted by the chain
+    PCXtc *xtc;             // virtual surround speakers: crosstalk cancellation after the binaural mix (audio thread)
+    int xtc_on;
     _Atomic int hp_state;   // -1 off, 0 modelled room, 1 BRIR
     _Atomic int voc_pm;     // its amount in 1/1000 (0 = off), pc_player_set_vocal
     _Atomic int voc_where;  // pc_vocal_where after the last chunk, for pc_player_vocal_state
@@ -400,7 +403,8 @@ PCPlayer *pc_player_create(void) {
     p->loudness = (PCLoudness){ .enabled = 0, .listen_db = 60, .ref_db = 83, .strength_pct = 100, .limit_db = 15,
                                 .extrapolate = 1, .keep_level = 1 };
     p->loud_gen_seen = -1;
-    p->hp_cfg = (PCHeadphones){ .enabled = 0, .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    p->hp_cfg = (PCHeadphones){ .enabled = 0, .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1,
+                                .spk_span = 60, .spk_pct = 80 };
     atomic_store(&p->hp_state, -1);
     p->pre_now = 1.0f;
     p->vol_now = NAN;
@@ -875,13 +879,16 @@ static void hp_update(PCPlayer *p) {
     s.room = h.room < 0 ? 0 : h.room > 2 ? 2 : h.room;
     s.room_pct = h.room_pct < 0 ? 0 : h.room_pct > 100 ? 100 : h.room_pct;
     s.bass_db = h.bass_db < -12 ? -12 : h.bass_db > 12 ? 12 : h.bass_db;
-    s.model = h.model == 1 && p->hp_brir_ok ? 1 : 0;
+    s.model = h.model == 1 && p->hp_brir_ok && !h.speakers ? 1 : 0;
     s.brir_eq = h.brir_eq != 0;
     s.vocal_duck = 1;   // (the player's own vocal, pre-gain, upmix and loudness stages run before; the chain's are off)
     PCLoudness off = { 0 };
     hp_set(p->hp, &s, &off);
     p->hp_seen = gen;
-    atomic_store(&p->hp_state, s.model);
+    p->xtc_on = h.speakers != 0;
+    if (p->xtc_on && !p->xtc) p->xtc = pc_xtc_create(p->out_rate);
+    if (p->xtc) pc_xtc_set(p->xtc, h.spk_span > 0 ? h.spk_span : 60, h.speakers && !h.bypass ? h.spk_pct / 100.0 : 0.0);
+    atomic_store(&p->hp_state, h.speakers ? 2 : s.model);
 }
 
 // Headphones: n frames of speaker channels -> binaural, laid into the device's channels and written. The stamps are
@@ -900,6 +907,7 @@ static int hp_write(PCPlayer *p, const float *in, int n, int serial) {
             p->hp_cap = 4096;
         }
         hp_process_mc(p->hp, in + (size_t)off * nch, nch, mask, p->hp_out, chunk);
+        if (p->xtc && p->xtc_on) pc_xtc_process(p->xtc, p->hp_out, chunk);
         const float *w = p->hp_out;
         if (dch != 2) {   // a device set up with more speakers: the binaural pair in front left / right, the rest silent
             int dc = dch > 8 ? 8 : dch;
@@ -1944,6 +1952,8 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
     }
     hp_free(p->hp);
     p->hp = NULL;
+    pc_xtc_free(&p->xtc);
+    p->xtc_on = 0;
     atomic_store(&p->hp_state, -1);
     if (hp_on && mode == PC_MODE_PCM) {
         // the decoded audio stays in speaker channels (the source's own, or 5.1 from the upmix) up to deliver(), where
@@ -1959,7 +1969,8 @@ static int setup_audio(PCPlayer *p, char *err, int errlen) {
         p->hp_seen = p->brir_seen = -1;   // settings and the BRIR at the first chunk
         char lay[64] = "";
         av_channel_layout_describe(&p->out_layout, lay, sizeof(lay));
-        snprintf(p->info.output, sizeof(p->info.output), "Headphones: binaural from %s%s %d Hz -> %s%s", lay,
+        snprintf(p->info.output, sizeof(p->info.output), "%s from %s%s %d Hz -> %s%s",
+                 p->hp_cfg.speakers ? "Virtual surround speakers: binaural with crosstalk cancellation" : "Headphones: binaural", lay,
                  up_src ? (src_ch == 1 ? " (upmixed from mono)" : " (upmixed from stereo)") : "", p->out_rate,
                  pc_out_description(p->out), fallback);
     }
@@ -2320,6 +2331,7 @@ static void close_internal(PCPlayer *p, int keep_out) {
     pc_loud_free(&p->loud);
     hp_free(p->hp);
     p->hp = NULL;
+    pc_xtc_free(&p->xtc);
     atomic_store(&p->hp_state, -1);
     pc_vocal_free(&p->vocal);
     pc_monosur_free(&p->mono);

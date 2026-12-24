@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
     float pregain = 0, volume = 0, vocal = 0;
     int volume_hw = 0, vocal_toggle_ms = 0, vocal_on = 1, vocal_duck = 1;
     int mono_mode = 0, mono_amt = 50, mono_hall = 0;
-    PCHeadphones hp = { .enabled = 0, .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1 };
+    PCHeadphones hp = { .enabled = 0, .model = 0, .room = 1, .room_pct = 50, .bass_db = 0, .brir_eq = 1, .spk_span = 60, .spk_pct = 80 };
     const char *brir = NULL;
     int64_t next_vocal = 0;
     int vocal_seen = 0;   // bits: pc_player_vocal_state values seen
@@ -198,6 +198,8 @@ int main(int argc, char **argv) {
             { hp.enabled = 1; sscanf(argv[++i], "%d,%d,%d,%f", &hp.model, &hp.room, &hp.room_pct, &hp.bass_db); }
         else if (!strcmp(argv[i], "--brir") && i + 1 < argc) brir = argv[++i];
         else if (!strcmp(argv[i], "--hp-bypass")) hp.bypass = 1;   // headphones without the virtual surround
+        else if (!strcmp(argv[i], "--speakers") && i + 1 < argc)   // SPAN[,PCT[,ROOMPCT]]: virtual surround speakers
+            { hp.enabled = 1; hp.speakers = 1; sscanf(argv[++i], "%d,%d,%d", &hp.spk_span, &hp.spk_pct, &hp.room_pct); }
         else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,SMALL]]: 0 off, 1 auto, 2 always; % ; 1 = small room
             sscanf(argv[++i], "%d,%d,%d", &mono_mode, &mono_amt, &mono_hall);
         else if (!strcmp(argv[i], "--vocal-toggle-ms") && i + 1 < argc) vocal_toggle_ms = atoi(argv[++i]);   // live: --vocal on and off

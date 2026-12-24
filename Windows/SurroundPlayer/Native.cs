@@ -127,6 +127,7 @@ internal static unsafe class Native
         public int enabled, model, room, room_pct;
         public float bass_db;
         public int brir_eq, bypass;
+        public int speakers, spk_span, spk_pct;   // 1.13.0
     }
 
     // stereo upmix (mirrors PCUpmix in playercore.h)

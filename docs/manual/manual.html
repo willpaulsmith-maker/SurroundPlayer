@@ -165,6 +165,7 @@
       <li><b>Multichannel PCM</b> for an AV receiver on HDMI, with no conversion at all.</li>
       <li><b>Stereo upmix</b> turns stereo music and TV into 5.1, with presets and fine controls.</li>
       <li><b>ISO 226 loudness compensation</b> for low-volume listening.</li>
+      <li><b>Virtual surround</b> in headphones, or from two ordinary speakers.</li>
     </ul>
     <ul>
       <li><b>Video</b> with hardware decoding, kept in sync with the audio; adjustable delay for slow amps.</li>
@@ -482,6 +483,9 @@
     <tr><td><b>Off (stereo PCM)</b></td><td>Everything plays as ordinary stereo.</td><td>Computer speakers.</td></tr>
     <tr><td><b>Headphones (virtual surround)</b> (1.12.0)</td><td>Surround through headphones: every speaker of a 5.1 or 7.1
       soundtrack is placed around you (binaural), by the same engine as the Headphone Virtualiser app.</td><td>Any headphones.</td></tr>
+    <tr><td><b>Virtual surround speakers</b> (1.13.0)</td><td>Surround from two ordinary speakers: the same binaural sound, with
+      crosstalk cancellation so each ear hears mainly its own speaker.</td><td>A pair of stereo speakers and one listener, sitting
+      centred between them.</td></tr>
   </table>
   <p><b>Headphones.</b> Choose your headphones as the Audio Device, and <b>Headphones (virtual surround)</b> as the Surround
     output. Dolby Digital and DTS tracks are decoded (there is no bitstream to headphones). Stereo music is upmixed to 5.1 first
@@ -500,6 +504,25 @@
     <li><b>Lip sync</b>: a BRIR adds about 21&nbsp;ms (one processing block); the player allows for it by itself, so the
       Audio latency setting stays as it is for your amp.</li>
   </ul>
+  <p><b>Virtual surround speakers</b> (1.13.0). Choose the output your stereo speakers are on as the Audio Device, and
+    <b>Virtual surround speakers</b> as the Surround output. The sound is first made for headphones, as above (the modelled
+    room; a BRIR file isn't used here, as your own room is already a room). With speakers, though, each ear also hears the
+    other speaker, which undoes the effect, so each speaker also plays an inverted, slightly delayed copy of the other that
+    cancels it at the far ear (crosstalk cancellation, as in Dolby Virtual Speaker and similar systems). The surrounds then
+    seem to come from beside you and partly behind, rather than only from between the speakers. The section offers:</p>
+  <ul>
+    <li><b>Virtual surround</b>: untick it to hear a plain stereo mix of the same sound, to compare.</li>
+    <li><b>Angle between the speakers</b>: the angle the two speakers make as seen from your seat, 20 to 120°. 60° is the
+      usual stereo triangle (the speakers as far apart as you are from each of them). To work it out, enter how far apart the
+      speakers are and how far you sit from them (in metres or feet, both the same) and press <b>Work out the angle</b>: for
+      example 2&nbsp;m apart at 2&nbsp;m gives 53°, and 1&nbsp;m apart at 1&nbsp;m (desktop speakers) the same.</li>
+    <li><b>Strength</b>: how much of the crosstalk is cancelled (80% to start). More gives a wider, more surrounding sound but
+      colours it more and makes the seat more critical; 0% is the headphone sound played as it is.</li>
+    <li><b>Room level</b>: the virtual room's reverb (20% to start). Your real room adds its own, so keep it low.</li>
+  </ul>
+  <div class="box tip"><b class="h">Tip</b>It works for one person, sitting centred and facing the speakers: moving more than
+    a hand's width to one side, or turning your head, weakens it. Speakers close to walls or in a bare, echoey room also weaken
+    it. Bass (below about 200&nbsp;Hz) and voices in the centre are left as they are, so dialogue keeps its level.</div>
   <ul>
     <li><b>Dolby Digital bitrate</b>: 384, 448 (DVD) or <b>640 kb/s</b> (Blu-ray, best). <b>DTS bitrate</b>: 1509 (full rate, best) or 754 kb/s.</li>
     <li><b>Pass native … tracks through untouched</b>: leave it on, so Dolby Digital (and DTS) tracks reach the amp exactly as they are in the file.

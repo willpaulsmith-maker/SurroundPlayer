@@ -410,11 +410,12 @@ public sealed partial class PlayerModel : Observable
     /// Sets the settings behind it together and reopens once (1.10.8; each setter used to reopen on its own, 2-3 times).
     public void SetSurroundOutput(int choice)
     {
-        bool hp = choice == 4;
+        bool hp = choice is 4 or 5, spk = choice == 5;
         if (hp)
         {
-            if (_settings.headphones) return;
+            if (_settings.headphones && _settings.hpSpeakers == spk) return;
             _settings.headphones = true;
+            _settings.hpSpeakers = spk;
             _settings.Save();
             PushHeadphones();
             Raise(nameof(Headphones));
@@ -844,6 +845,7 @@ public sealed partial class PlayerModel : Observable
         get
         {
             if (OutputDescription.StartsWith("Headphones", StringComparison.Ordinal)) return "HEADPHONES";
+            if (OutputDescription.StartsWith("Virtual surround speakers", StringComparison.Ordinal)) return "VIRTUAL SPEAKERS";
             if (!OutputDescription.Contains("multichannel", StringComparison.Ordinal)) return "PCM";
             var parts = OutputDescription.Split(' ');
             return parts.Length > 1 ? "PCM " + parts[1].Split('(')[0] : "PCM";

@@ -65,6 +65,7 @@ public sealed class SettingsDialog : ContentDialog
         _codec.Items.Add("Multichannel PCM (no transcoding, HDMI to an AV receiver)");
         _codec.Items.Add("Off (stereo PCM)");
         _codec.Items.Add("Headphones (virtual surround)");
+        _codec.Items.Add("Virtual surround speakers (two speakers, 1.13.0)");
         foreach (var s in new[] { "384 kb/s", "448 kb/s (DVD)", "640 kb/s (Blu-ray, best)" }) _ac3Rate.Items.Add(s);
         foreach (var s in new[] { "1509 kb/s (full rate, best)", "754 kb/s (half rate)" }) _dtsRate.Items.Add(s);
 
@@ -86,6 +87,7 @@ public sealed class SettingsDialog : ContentDialog
             "the option above is on; turn it on if your amp drops out when switching between PCM and surround."));
         panel.Children.Add(_dtsNote);
         BuildHeadphones(panel);
+        BuildSpeakers(panel);
         BuildUpmix(panel);
         BuildTone(panel);
         panel.Children.Add(Section("Visualiser"));
@@ -143,7 +145,7 @@ public sealed class SettingsDialog : ContentDialog
         _codec.SelectionChanged += (_, _) =>
         {
             if (_loading || _codec.SelectedIndex < 0) return;
-            _m.SetSurroundOutput(Math.Min(_codec.SelectedIndex, 4));   // one reopen (1.10.8)
+            _m.SetSurroundOutput(Math.Min(_codec.SelectedIndex, 5));   // one reopen (1.10.8)
             Load();
         };
         _ac3Rate.SelectionChanged += (_, _) => { if (!_loading) _m.Ac3Bitrate = new[] { 384, 448, 640 }[_ac3Rate.SelectedIndex]; };
@@ -169,11 +171,13 @@ public sealed class SettingsDialog : ContentDialog
         _deviceNote.Text = dev == null ? "" : dev.CanBitstream
             ? $"{dev.Name} is a digital output: Dolby Digital / DTS bitstreaming is available."
             : $"{dev.Name} is not a digital output, so PCM is always used (bitstream would play as noise).";
-        bool hp = _m.Headphones;
+        bool hp = _m.Headphones, spk = _m.HpSpeakers;
         bool mc = !hp && _m.MultichannelPcm, off = hp || (!mc && !_m.Ac3Enabled);
-        _codec.SelectedIndex = hp ? 4 : mc ? 2 : off ? 3 : _m.BitstreamCodec == 1 ? 1 : 0;
-        _hpPanel.Visibility = hp ? Visibility.Visible : Visibility.Collapsed;
+        _codec.SelectedIndex = spk ? 5 : hp ? 4 : mc ? 2 : off ? 3 : _m.BitstreamCodec == 1 ? 1 : 0;
+        _hpPanel.Visibility = hp && !spk ? Visibility.Visible : Visibility.Collapsed;
+        _spkPanel.Visibility = spk ? Visibility.Visible : Visibility.Collapsed;
         LoadHeadphones();
+        LoadSpeakers();
         _ac3Rate.SelectedIndex = _m.Ac3Bitrate switch { 384 => 0, 448 => 1, _ => 2 };
         _dtsRate.SelectedIndex = _m.DtsBitrate < 1000 ? 1 : 0;
         bool dts = !mc && !off && _m.BitstreamCodec == 1, ac3 = !mc && !off && !dts;
@@ -290,6 +294,71 @@ public sealed class SettingsDialog : ContentDialog
                          : _m.HpBrirStatus.Length == 0 ? $"{name} (loading…)"
                          : $"{name} can't be used: {_m.HpBrirStatus}. The modelled room plays instead.";
         _hpBrirClear.IsEnabled = _m.HpBrirPath.Length > 0;
+        _loading = wasLoading;
+    }
+
+    // ------------------------------------------------------------------ virtual surround speakers (1.13.0)
+
+    private readonly StackPanel _spkPanel = new() { Spacing = 10 };
+    private readonly CheckBox _spkVirtual = new() { Content = "Virtual surround (untick for a plain stereo mix, to compare)" };
+    private readonly Slider _spkSpan = new() { Header = "Angle between the speakers (from where you sit)", Minimum = 20, Maximum = 120, StepFrequency = 1, IsThumbToolTipEnabled = false };
+    private readonly TextBlock _spkSpanText = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
+    private readonly Slider _spkStrength = new() { Header = "Strength", Minimum = 0, Maximum = 100, StepFrequency = 5, IsThumbToolTipEnabled = false };
+    private readonly TextBlock _spkStrengthText = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
+    private readonly Slider _spkRoom = new() { Header = "Room level", Minimum = 0, Maximum = 100, StepFrequency = 5, IsThumbToolTipEnabled = false };
+    private readonly TextBlock _spkRoomText = new() { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8), Width = 84, TextAlignment = TextAlignment.Right };
+    private readonly NumberBox _spkSpacing = new() { Header = "Speakers apart", Minimum = 0.1, Maximum = 20, SmallChange = 0.1, Value = 2, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 150 };
+    private readonly NumberBox _spkDistance = new() { Header = "You from them", Minimum = 0.1, Maximum = 20, SmallChange = 0.1, Value = 2, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 150 };
+    private readonly Button _spkWork = new() { Content = "Work out the angle", VerticalAlignment = VerticalAlignment.Bottom };
+
+    private static string SpanText(double v) => Math.Abs(v - 60) < 0.5 ? "60° (triangle)" : $"{v:0}°";
+
+    private void BuildSpeakers(StackPanel panel)
+    {
+        _spkPanel.Children.Add(Section("Virtual Surround Speakers"));
+        _spkPanel.Children.Add(_spkVirtual);
+        _spkPanel.Children.Add(SliderRow(_spkSpan, _spkSpanText));
+        var calc = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        calc.Children.Add(_spkSpacing);
+        calc.Children.Add(_spkDistance);
+        calc.Children.Add(_spkWork);
+        _spkPanel.Children.Add(calc);
+        _spkPanel.Children.Add(SliderRow(_spkStrength, _spkStrengthText));
+        _spkPanel.Children.Add(SliderRow(_spkRoom, _spkRoomText));
+        _spkPanel.Children.Add(Note(
+            "Surround from two ordinary speakers: the sound is made for headphones (each speaker of a 5.1 or 7.1 soundtrack " +
+            "placed around you), then each speaker also plays a cancelling copy of the other, so your left ear hears mainly " +
+            "the left speaker and your right ear the right one. Sit centred between the speakers and face them: the effect " +
+            "narrows if you move more than a little to one side. Set the angle the speakers make from your seat (measure " +
+            "their spacing and your distance, in metres or feet, and press Work out the angle). Strength sets how much is " +
+            "cancelled: more is wider but colours the sound more. Bass is left as it is. Your own room adds its echo, so the " +
+            "virtual room is kept low. Choose your speakers' output as the Audio Device above."));
+        panel.Children.Add(_spkPanel);
+
+        _spkVirtual.Click += (_, _) => { if (!_loading) { _m.HpVirtual = _spkVirtual.IsChecked == true; LoadSpeakers(); } };
+        _spkSpan.ValueChanged += (_, e) => { if (!_loading) _m.SpkSpan = e.NewValue; _spkSpanText.Text = SpanText(e.NewValue); };
+        _spkStrength.ValueChanged += (_, e) => { if (!_loading) _m.SpkStrength = e.NewValue; _spkStrengthText.Text = e.NewValue < 1 ? "None" : $"{e.NewValue:0} %"; };
+        _spkRoom.ValueChanged += (_, e) => { if (!_loading) _m.SpkRoomPct = e.NewValue; _spkRoomText.Text = e.NewValue < 1 ? "Head only" : $"{e.NewValue:0} %"; };
+        _spkWork.Click += (_, _) =>
+        {
+            if (double.IsNaN(_spkSpacing.Value) || double.IsNaN(_spkDistance.Value)) return;
+            _spkSpan.Value = PlayerModel.SpanFromDistances(_spkSpacing.Value, _spkDistance.Value);   // ValueChanged saves it
+        };
+    }
+
+    private void LoadSpeakers()
+    {
+        bool wasLoading = _loading;
+        _loading = true;
+        _spkVirtual.IsChecked = _m.HpVirtual;
+        _spkSpan.Value = _m.SpkSpan;
+        _spkSpanText.Text = SpanText(_m.SpkSpan);
+        _spkStrength.Value = _m.SpkStrength;
+        _spkStrengthText.Text = _m.SpkStrength < 1 ? "None" : $"{_m.SpkStrength:0} %";
+        _spkRoom.Value = _m.SpkRoomPct;
+        _spkRoomText.Text = _m.SpkRoomPct < 1 ? "Head only" : $"{_m.SpkRoomPct:0} %";
+        foreach (var c in new FrameworkElement[] { _spkSpan, _spkStrength, _spkRoom, _spkSpacing, _spkDistance, _spkWork })
+            c.Opacity = _m.HpVirtual ? 1.0 : 0.5;
         _loading = wasLoading;
     }
 

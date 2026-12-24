@@ -38,6 +38,11 @@ public sealed class Settings
     public string hpBrirPath { get; set; } = "";
     public bool hpBrirEq { get; set; } = true;           // equalise the BRIR so a centred sound is flat
     public bool hpVirtual { get; set; } = true;          // 1.12.1: off = a plain stereo mix, to compare
+    // virtual surround speakers (1.13.0): the "Virtual surround speakers" Surround output (headphones = true as well)
+    public bool hpSpeakers { get; set; } = false;
+    public int spkSpan { get; set; } = 60;               // degrees between the speakers, seen from the seat (20..120)
+    public int spkStrength { get; set; } = 80;           // crosstalk cancellation 0..100
+    public int spkRoomPct { get; set; } = 20;            // the modelled room's level (the real room adds its own)
     public int monoSize { get; set; } = 0;               // ...0 a room, 1 a small room (1.12.0; replaced monoHall)
     public double upmixSurroundDb { get; set; } = -3;    // -40 = rears off
     public double upmixCenter { get; set; } = 0.4;       // 0 phantom .. 1 locked to the centre speaker

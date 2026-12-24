@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.13.0] — 2026-12-24
+
+### Added
+- **Virtual surround speakers** (Windows): a sixth Surround output choice, for two ordinary stereo speakers. The
+  headphone engine's binaural sound (modelled room) is played with crosstalk cancellation, so each ear hears mainly its
+  own speaker and the surrounds seem to come from beside and partly behind you. Settings ▸ Virtual Surround Speakers: the
+  angle between the speakers from your seat (with a helper that works it out from their spacing and your distance),
+  strength, room level, and an on/off switch to compare. Bass and the centre are left as they are. Works best for one
+  listener sitting centred between the speakers.
+
 ## [1.12.1] — 2026-12-24
 
 ### Added

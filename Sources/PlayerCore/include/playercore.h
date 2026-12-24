@@ -265,13 +265,18 @@ typedef struct {
     float bass_db;   // -12..+12: a low shelf at 100 Hz
     int brir_eq;     // BRIR: equalise so a centred sound comes out flat (off for sets already made for headphones)
     int bypass;      // 1: no virtual surround: a plain stereo mix (centre and surrounds at -3 dB), to compare (1.12.1)
+    // Virtual surround speakers (1.13.0): the same binaural mix played on two loudspeakers, with crosstalk cancellation
+    // (pc_xtc.h) so each ear hears mainly its own side. Always the modelled room (a BRIR would add a second room). Live.
+    int speakers;    // 1: loudspeakers instead of headphones
+    int spk_span;    // 20..120: the angle between the two speakers as seen from the seat (60 = an equilateral triangle)
+    int spk_pct;     // 0..100: the cancellation's strength (0 = none: the binaural mix as it is)
 } PCHeadphones;
 // Settings: live (except enabled), any thread.
 PC_API void pc_player_set_headphones(PCPlayer *p, const PCHeadphones *h);
 // Load a BRIR set (HeSuVi 14-channel WAV, Impulcifer's 16 channels, or a 4-channel stereo pair; any rate). NULL or "" clears
 // it. 0 on success; otherwise -1 and the reason in err. Checked and kept for every later open; used when model is 1.
 PC_API int pc_player_load_brir(PCPlayer *p, const char *path, char *err, int errlen);
-// -1 headphones not running, 0 the modelled room, 1 the BRIR set.
+// -1 headphones not running, 0 the modelled room, 1 the BRIR set, 2 virtual surround speakers.
 PC_API int pc_player_headphones_state(PCPlayer *p);
 // The system volume the app follows (dB, 0 = full, <= -96 = silent). Applied last, and only where the system's own
 // volume doesn't act: AC3/DTS made by the player and exclusive PCM (not if pcm_hw: the device's own hardware volume

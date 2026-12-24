@@ -422,6 +422,20 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
   1.12.1: `PCHeadphones.bypass` (appended; Native.cs mirrors it) -> `HPSettings.virt = 0`: the engine's standard downmix
   (centre / surrounds -3 dB, no convolution, so hp_latency 0); app `HpVirtual` / key `hpVirtual`, tick box at the top of
   Settings ▸ Headphones; `pcdump --hp-bypass`; regress "virtual surround off".
+- **Virtual surround speakers (1.13.0, 2026-12-24, Windows app; engine portable):** `pc_xtc.c/.h` (no FFmpeg types; design at
+  the top of the .h): crosstalk cancellation after the headphone engine's binaural mix (`hp_write`, `p->xtc`, created in
+  `hp_update` when `PCHeadphones.speakers`; appended fields `speakers`, `spk_span` (deg), `spk_pct`). Mid/side: mid untouched
+  (only the LR4 crossover's allpass), side split at 200 Hz by Linkwitz-Riley (bass plain), the rest through the recursive
+  canceller S' = S(1+X)/(1-X), X = 0.9*strength * (Brown-Duda far-ear shadow / near-ear shadow) * z^-Woodworth delay
+  (the hp engine's own head model). Band filters inside the loop or "rest = S - band" splits leaked 10-20 dB of uncancelled
+  signal (phase); the LR split doesn't. Then a linked limiter (-1 dBFS). Bit-exact until first switched on (`running`).
+  Speakers force the modelled room (no BRIR) and bass 0. Simulated (same head model, `/tmp/xtc/sim.c` style: two speakers
+  at +-span/2): far ear 19-33 dB down from 250 Hz at the set angle (2-12 without), 10-19 dB with the seat 10 deg off; side
+  +5.5 dB at 250-500 Hz, -7.5 at 1-2 kHz. `pc_player_headphones_state` 2. `pcdump --speakers SPAN[,PCT[,ROOMPCT]]`;
+  regress "Virtual surround speakers" (simulated ears get the binaural ILD within 2.5 dB at 700/1500/3000 Hz at 100%,
+  0% = the headphone dump bit for bit, centre untouched, peaks <= -1 dBFS). App: `SetSurroundOutput(5)` (headphones +
+  `hpSpeakers`), `SpkSpan/SpkStrength/SpkRoomPct` (keys `spkSpan` 60, `spkStrength` 80, `spkRoomPct` 20),
+  `SpanFromDistances`, Settings ▸ Virtual Surround Speakers (`BuildSpeakers`), badge "VIRTUAL SPEAKERS". Not heard by ear.
 - **Audio tracks:** `PCConfig.audio_track`. Both apps: labelled track menu in the
   controls bar (shown when a file has >1 track) and the A key cycles. pcdump has `--track N`.
 - **Subtitles (engine, 2026-11-19):** `pc_subtitle.c` (portable). Tracks = subtitle streams

@@ -16,10 +16,18 @@ public sealed partial class PlayerModel
     public bool HpBrirEq { get => _settings.hpBrirEq; set => SetHp(() => _settings.hpBrirEq = value, _settings.hpBrirEq != value); }
     /// Virtual surround on (the default) or off: a plain stereo mix of the same sound, to compare (1.12.1).
     public bool HpVirtual { get => _settings.hpVirtual; set => SetHp(() => _settings.hpVirtual = value, _settings.hpVirtual != value); }
+    /// Virtual surround speakers (1.13.0): the same binaural mix on two loudspeakers, with crosstalk cancellation.
+    public bool HpSpeakers => _settings.headphones && _settings.hpSpeakers;
+    public double SpkSpan { get => _settings.spkSpan; set { var v = Math.Clamp((int)Math.Round(value), 20, 120); SetHp(() => _settings.spkSpan = v, _settings.spkSpan != v); } }
+    public double SpkStrength { get => _settings.spkStrength; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetHp(() => _settings.spkStrength = v, _settings.spkStrength != v); } }
+    public double SpkRoomPct { get => _settings.spkRoomPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetHp(() => _settings.spkRoomPct = v, _settings.spkRoomPct != v); } }
+    /// The speakers' angle from their spacing and the listening distance (both in the same unit).
+    public static int SpanFromDistances(double spacing, double distance) =>
+        distance <= 0 ? 60 : Math.Clamp((int)Math.Round(2 * Math.Atan(spacing / 2 / distance) * 180 / Math.PI), 20, 120);
     public string HpBrirPath => _settings.hpBrirPath;
     /// What happened to the BRIR file: "" (none chosen), "loaded", or the reason it was refused.
     public string HpBrirStatus { get; private set; } = "";
-    /// pc_player_headphones_state: -1 not running, 0 the modelled room, 1 the BRIR set.
+    /// pc_player_headphones_state: -1 not running, 0 the modelled room, 1 the BRIR set, 2 virtual surround speakers.
     public int HeadphonesState => _isOpen ? Native.pc_player_headphones_state(_player) : -1;
     public event Action? HeadphonesChanged;
 
@@ -34,15 +42,19 @@ public sealed partial class PlayerModel
 
     private void PushHeadphones()
     {
+        bool spk = _settings.hpSpeakers;
         var h = new Native.PCHeadphones
         {
             enabled = _settings.headphones ? 1 : 0,
-            model = _settings.hpModel,
+            model = spk ? 0 : _settings.hpModel,
             room = _settings.hpRoom,
-            room_pct = _settings.hpRoomPct,
-            bass_db = (float)_settings.hpBassDb,
+            room_pct = spk ? _settings.spkRoomPct : _settings.hpRoomPct,
+            bass_db = spk ? 0 : (float)_settings.hpBassDb,
             brir_eq = _settings.hpBrirEq ? 1 : 0,
             bypass = _settings.hpVirtual ? 0 : 1,
+            speakers = spk ? 1 : 0,
+            spk_span = _settings.spkSpan,
+            spk_pct = _settings.spkStrength,
         };
         Native.pc_player_set_headphones(_player, ref h);
     }

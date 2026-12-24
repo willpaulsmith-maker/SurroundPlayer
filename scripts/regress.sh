@@ -315,6 +315,73 @@ run "$W/up_centre.flac" "$W/u11.raw" && {
     grep -q "^output: PCM 2 ch" "$W/log.txt" && pass "upmix off: stereo stays stereo PCM" || fail "upmix off: $(grep '^output' "$W/log.txt")"
 }
 
+echo "Virtual surround speakers (the binaural mix with crosstalk cancellation, pc_xtc.c)"
+# tones on one channel of a 5.1 file; the dumps are checked in a simulated listener with the head model the canceller assumes
+spk_tone() {  # name channel
+    local e=""; for k in FL FR FC LFE SL SR; do if [ "$k" = "$2" ]; then e="$e|0.2*sin(2*PI*700*t)+0.2*sin(2*PI*1500*t)+0.2*sin(2*PI*3000*t)"; else e="$e|0"; fi; done
+    ff -f lavfi -i "aevalsrc='${e#|}':c=5.1(side):s=48000:d=4" -t 4 -c:a flac "$W/$1.flac"
+}
+spk_tone spk_sl SL; spk_tone spk_fc FC
+cat > "$W/ears.py" <<'EOF2'
+# The level difference between the ears for each tone: of the binaural mix itself (as headphones would play it, the
+# first dump) and at the ears of a listener between two speakers at +-30 degrees (the other dumps), Brown & Duda head.
+import sys, math, cmath
+from array import array
+fs, r, c = 48000, 0.0875, 343.0
+def load(p):
+    a = array('f'); a.frombytes(open(p, 'rb').read()); return a[0::2], a[1::2]
+def ph(x, f):   # the tone's complex amplitude over seconds 1..3
+    seg = x[fs:3 * fs]; w = 2 * math.pi * f / fs
+    return sum(v * cmath.exp(-1j * w * i) for i, v in enumerate(seg)) * 2 / len(seg)
+def shadow(theta, f):
+    a = 1.05 + 0.95 * math.cos(theta / (150 * math.pi / 180) * math.pi); s = 2j * math.pi * f; w0 = c / r
+    return (2 * w0 + a * s) / (2 * w0 + s)
+def ears(Lp, Rp, f, half=math.radians(30)):
+    I, C = shadow(math.pi / 2 - half, f), shadow(math.pi / 2 + half, f)
+    d = cmath.exp(-2j * math.pi * f * (r / c) * (half + math.sin(half)))
+    return I * Lp + C * d * Rp, I * Rp + C * d * Lp
+fr = (700.0, 1500.0, 3000.0)
+ild = lambda a, b: 20 * math.log10(abs(a) / abs(b))
+L0, R0 = load(sys.argv[1]); out = []
+want = [ild(ph(L0, f), ph(R0, f)) for f in fr]
+for p in sys.argv[2:]:
+    L, R = load(p); got = []
+    for f in fr:
+        el, er = ears(ph(L, f), ph(R, f), f); got.append(ild(el, er))
+    out.append(got)
+print(' '.join('%.1f' % v for v in want), '|', ' | '.join(' '.join('%.1f' % v for v in g) for g in out))
+EOF2
+run "$W/spk_sl.flac" "$W/spk0.raw" --pcm --speakers 60,0,0 && run "$W/spk_sl.flac" "$W/spk1.raw" --pcm --speakers 60,100,0 && \
+run "$W/spk_sl.flac" "$W/spk2.raw" --pcm --speakers 60,60,0 && {
+    grep -q "^output: Virtual surround speakers: binaural with crosstalk cancellation from 5.1(side) 48000 Hz" "$W/log.txt" \
+        && pass "speakers: output described" || fail "speakers: $(grep '^output' "$W/log.txt")"
+    r=$("$PY" -I "$W/ears.py" "$W/spk0.raw" "$W/spk0.raw" "$W/spk1.raw" "$W/spk2.raw")
+    "$PY" -I -c '
+import sys
+p = sys.argv[1].split("|"); want, off, full, mid = [[float(v) for v in s.split()] for s in p]
+# at 100% the ears get the level difference the mix meant (within 2.5 dB) and much nearer than without cancellation
+ok = all(abs(f - w) < 2.5 for f, w in zip(full, want)) and sum(abs(f - w) for f, w in zip(full, want)) < 0.5 * sum(abs(o - w) for o, w in zip(off, want))
+sys.exit(0 if ok else 1)' "$r" && pass "speakers: a surround left tone reaches the ears as the binaural mix meant (dB at 700/1500/3000 Hz, meant | no cancellation | 100% | 60%: $r)" \
+        || fail "speakers: ear level differences wrong ($r)"
+    run "$W/spk_sl.flac" "$W/spk5.raw" --pcm --headphones 0,1,0 && cmp -s "$W/spk0.raw" "$W/spk5.raw" \
+        && pass "speakers at 0%: bit-identical to the binaural mix" || fail "speakers at 0% differ from headphones"
+    "$PY" -I - "$W/spk1.raw" <<'EOF3' && pass "speakers: stable, peaks held under -1 dBFS" || fail "speakers: unstable or clipping"
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read())
+sys.exit(0 if a and max(abs(v) for v in a) <= 0.892 and all(v == v for v in a) else 1)
+EOF3
+}
+run "$W/spk_fc.flac" "$W/spk3.raw" --pcm --speakers 60,0,0 && run "$W/spk_fc.flac" "$W/spk4.raw" --pcm --speakers 60,100,0 && \
+    "$PY" -I - "$W/spk3.raw" "$W/spk4.raw" <<'EOF3' && pass "speakers: a centre sound is left alone (same in both speakers, same level)" || fail "speakers: the centre was changed"
+import sys, math
+from array import array
+def load(p):
+    a = array('f'); a.frombytes(open(p, 'rb').read()); return a[0::2][48000:144000], a[1::2][48000:144000]
+(l0, r0), (l1, r1) = load(sys.argv[1]), load(sys.argv[2])
+rms = lambda x: math.sqrt(sum(v * v for v in x) / len(x))
+sys.exit(0 if max(abs(a - b) for a, b in zip(l1, r1)) < 1e-6 and abs(20 * math.log10(rms(l1) / rms(l0))) < 0.3 else 1)
+EOF3
 echo "Gapless (--then: one continuous sine split into two files at an odd sample)"
 ff -f lavfi -i "aevalsrc=0.4*sin(2*PI*441*t)|0.3*sin(2*PI*660*t+1):s=48000:d=6" -c:a pcm_s16le "$W/gl_whole.wav"
 ff -i "$W/gl_whole.wav" -af "atrim=end_sample=144077" -c:a flac "$W/gl_a.flac"
