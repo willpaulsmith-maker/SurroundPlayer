@@ -33,7 +33,15 @@ if ($App) {
 $edge = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") |
         Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $edge) { throw "Microsoft Edge not found" }
-$url = "file:///" + ((Join-Path $root "docs\manual\manual.html") -replace "\\", "/")
+# the cover names the app's version (SurroundPlayer.csproj)
+$html = Join-Path $root "docs\manual\manual.html"
+$ver = ([xml](Get-Content (Join-Path $root "Windows\SurroundPlayer\SurroundPlayer.csproj"))).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+if ($ver) {
+    $text = [IO.File]::ReadAllText($html)
+    $new = [regex]::Replace($text, 'User Manual (\S+) Version [0-9.]+', ('User Manual ${1} Version ' + $ver))
+    if ($new -ne $text) { [IO.File]::WriteAllText($html, $new, (New-Object Text.UTF8Encoding $false)) }
+}
+$url = "file:///" + ($html -replace "\\", "/")
 $profileDir = Join-Path $env:TEMP ("sp-manual-edge-" + [guid]::NewGuid().ToString("N"))
 if (Test-Path $pdf) { Remove-Item $pdf -Force }
 $p = Start-Process $edge -ArgumentList "--headless=new", "--disable-gpu", "--no-pdf-header-footer", "--user-data-dir=$profileDir",
