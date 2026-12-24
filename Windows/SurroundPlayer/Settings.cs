@@ -37,6 +37,7 @@ public sealed class Settings
     public double hpBassDb { get; set; } = 0;            // -12..12
     public string hpBrirPath { get; set; } = "";
     public bool hpBrirEq { get; set; } = true;           // equalise the BRIR so a centred sound is flat
+    public bool hpVirtual { get; set; } = true;          // 1.12.1: off = a plain stereo mix, to compare
     public int monoSize { get; set; } = 0;               // ...0 a room, 1 a small room (1.12.0; replaced monoHall)
     public double upmixSurroundDb { get; set; } = -3;    // -40 = rears off
     public double upmixCenter { get; set; } = 0.4;       // 0 phantom .. 1 locked to the centre speaker

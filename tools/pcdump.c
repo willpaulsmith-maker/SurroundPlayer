@@ -197,6 +197,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--headphones") && i + 1 < argc)   // MODEL[,ROOM[,ROOMPCT[,BASS]]]: 0 modelled, 1 BRIR
             { hp.enabled = 1; sscanf(argv[++i], "%d,%d,%d,%f", &hp.model, &hp.room, &hp.room_pct, &hp.bass_db); }
         else if (!strcmp(argv[i], "--brir") && i + 1 < argc) brir = argv[++i];
+        else if (!strcmp(argv[i], "--hp-bypass")) hp.bypass = 1;   // headphones without the virtual surround
         else if (!strcmp(argv[i], "--mono") && i + 1 < argc)   // MODE[,AMOUNT[,SMALL]]: 0 off, 1 auto, 2 always; % ; 1 = small room
             sscanf(argv[++i], "%d,%d,%d", &mono_mode, &mono_amt, &mono_hall);
         else if (!strcmp(argv[i], "--vocal-toggle-ms") && i + 1 < argc) vocal_toggle_ms = atoi(argv[++i]);   // live: --vocal on and off

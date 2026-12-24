@@ -264,6 +264,7 @@ typedef struct {
     int room_pct;    // 0..100: the modelled room's level (0 = head model only)
     float bass_db;   // -12..+12: a low shelf at 100 Hz
     int brir_eq;     // BRIR: equalise so a centred sound comes out flat (off for sets already made for headphones)
+    int bypass;      // 1: no virtual surround: a plain stereo mix (centre and surrounds at -3 dB), to compare (1.12.1)
 } PCHeadphones;
 // Settings: live (except enabled), any thread.
 PC_API void pc_player_set_headphones(PCPlayer *p, const PCHeadphones *h);

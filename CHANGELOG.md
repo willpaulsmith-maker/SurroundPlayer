@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.12.1] — 2026-12-24
+
+### Added
+- **Headphones: a Virtual surround switch** (Settings ▸ Headphones). Untick it for a plain stereo mix of the same sound
+  (centre and surrounds at -3 dB, no head or room), to compare; it switches while it plays.
+
 ## [1.12.0] — 2026-12-22
 
 ### Added

@@ -419,6 +419,9 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
   `InitHeadphones` at start), Settings ▸ Headphones (`BuildHeadphones`; SettingsDialog takes the owner hwnd for
   FileDialogs), badge "HEADPHONES". Mono to surround: Room / Small room (`monoSize`; PC_MONO_SMALL replaced the hall).
   Not heard by ear; the clock compensation is reasoned, not measured on a device.
+  1.12.1: `PCHeadphones.bypass` (appended; Native.cs mirrors it) -> `HPSettings.virt = 0`: the engine's standard downmix
+  (centre / surrounds -3 dB, no convolution, so hp_latency 0); app `HpVirtual` / key `hpVirtual`, tick box at the top of
+  Settings ▸ Headphones; `pcdump --hp-bypass`; regress "virtual surround off".
 - **Audio tracks:** `PCConfig.audio_track`. Both apps: labelled track menu in the
   controls bar (shown when a file has >1 track) and the A key cycles. pcdump has `--track N`.
 - **Subtitles (engine, 2026-11-19):** `pc_subtitle.c` (portable). Tracks = subtitle streams

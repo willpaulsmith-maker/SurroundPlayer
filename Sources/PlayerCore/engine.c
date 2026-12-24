@@ -871,7 +871,7 @@ static void hp_update(PCPlayer *p) {
         p->hp_brir_ok = have_brir;
     }
     HPSettings s = { 0 };
-    s.virt = 1;
+    s.virt = !h.bypass;
     s.room = h.room < 0 ? 0 : h.room > 2 ? 2 : h.room;
     s.room_pct = h.room_pct < 0 ? 0 : h.room_pct > 100 ? 100 : h.room_pct;
     s.bass_db = h.bass_db < -12 ? -12 : h.bass_db > 12 ? 12 : h.bass_db;

@@ -14,6 +14,8 @@ public sealed partial class PlayerModel
     public double HpRoomPct { get => _settings.hpRoomPct; set { var v = Math.Clamp((int)Math.Round(value), 0, 100); SetHp(() => _settings.hpRoomPct = v, _settings.hpRoomPct != v); } }
     public double HpBassDb { get => _settings.hpBassDb; set { var v = Math.Clamp(Math.Round(value * 2) / 2, -12, 12); SetHp(() => _settings.hpBassDb = v, _settings.hpBassDb != v); } }
     public bool HpBrirEq { get => _settings.hpBrirEq; set => SetHp(() => _settings.hpBrirEq = value, _settings.hpBrirEq != value); }
+    /// Virtual surround on (the default) or off: a plain stereo mix of the same sound, to compare (1.12.1).
+    public bool HpVirtual { get => _settings.hpVirtual; set => SetHp(() => _settings.hpVirtual = value, _settings.hpVirtual != value); }
     public string HpBrirPath => _settings.hpBrirPath;
     /// What happened to the BRIR file: "" (none chosen), "loaded", or the reason it was refused.
     public string HpBrirStatus { get; private set; } = "";
@@ -40,6 +42,7 @@ public sealed partial class PlayerModel
             room_pct = _settings.hpRoomPct,
             bass_db = (float)_settings.hpBassDb,
             brir_eq = _settings.hpBrirEq ? 1 : 0,
+            bypass = _settings.hpVirtual ? 0 : 1,
         };
         Native.pc_player_set_headphones(_player, ref h);
     }

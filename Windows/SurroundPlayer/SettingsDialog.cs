@@ -208,6 +208,7 @@ public sealed class SettingsDialog : ContentDialog
     private readonly Button _hpBrirClear = new() { Content = "Clear" };
     private readonly CheckBox _hpBrirEq = new() { Content = "Equalise the BRIR (untick for sets already made for headphones)" };
     private readonly StackPanel _hpModelled = new() { Spacing = 10 }, _hpBrir = new() { Spacing = 10 };
+    private readonly CheckBox _hpVirtual = new() { Content = "Virtual surround (untick for a plain stereo mix, to compare)" };
 
     private static Grid SliderRow(Slider s, TextBlock t)
     {
@@ -226,6 +227,7 @@ public sealed class SettingsDialog : ContentDialog
         _hpModel.Items.Add("BRIR file (HeSuVi / Impulcifer)");
         foreach (var r in new[] { "Small", "Medium", "Large" }) _hpRoom.Items.Add(r);
         _hpPanel.Children.Add(Section("Headphones"));
+        _hpPanel.Children.Add(_hpVirtual);
         _hpPanel.Children.Add(_hpModel);
         _hpModelled.Children.Add(_hpRoom);
         _hpModelled.Children.Add(SliderRow(_hpRoomPct, _hpRoomPctText));
@@ -251,6 +253,7 @@ public sealed class SettingsDialog : ContentDialog
         _hpRoomPct.ValueChanged += (_, e) => { if (!_loading) _m.HpRoomPct = e.NewValue; _hpRoomPctText.Text = e.NewValue < 1 ? "Head only" : $"{e.NewValue:0} %"; };
         _hpBass.ValueChanged += (_, e) => { if (!_loading) _m.HpBassDb = e.NewValue; _hpBassText.Text = Math.Abs(e.NewValue) < 0.25 ? "Flat" : $"{e.NewValue:+0.0;-0.0} dB"; };
         _hpBrirEq.Click += (_, _) => { if (!_loading) _m.HpBrirEq = _hpBrirEq.IsChecked == true; };
+        _hpVirtual.Click += (_, _) => { if (!_loading) { _m.HpVirtual = _hpVirtual.IsChecked == true; LoadHeadphones(); } };
         _hpBrirChoose.Click += async (_, _) =>
         {
             List<string> paths;
@@ -275,6 +278,9 @@ public sealed class SettingsDialog : ContentDialog
         _hpBass.Value = _m.HpBassDb;
         _hpBassText.Text = Math.Abs(_m.HpBassDb) < 0.25 ? "Flat" : $"{_m.HpBassDb:+0.0;-0.0} dB";
         _hpBrirEq.IsChecked = _m.HpBrirEq;
+        _hpVirtual.IsChecked = _m.HpVirtual;
+        _hpModel.IsEnabled = _m.HpVirtual;
+        _hpModelled.Opacity = _hpBrir.Opacity = _m.HpVirtual ? 1.0 : 0.5;
         bool brir = _m.HpModel == 1;
         _hpModelled.Visibility = brir ? Visibility.Collapsed : Visibility.Visible;
         _hpBrir.Visibility = brir ? Visibility.Visible : Visibility.Collapsed;

@@ -264,6 +264,17 @@ run "$W/hp_FL.flac" "$W/hp4.raw" --pcm --headphones 1 --brir "$W/brir14.wav" && 
 }
 run "$W/hp_SR.flac" "$W/hp5.raw" --pcm --headphones 1 --brir "$W/brir14.wav" && hp_click "headphones, BRIR: surround right" "$W/hp5.raw" right 49024
 run "$W/hp_FC.flac" "$W/hp6.raw" --pcm --headphones 1 --brir "$W/brir14.wav" && hp_click "headphones, BRIR: centre" "$W/hp6.raw" centre 49024
+run "$W/hp_FC.flac" "$W/hp6b.raw" --pcm --headphones 1 --brir "$W/brir14.wav" --hp-bypass && {
+    "$PY" -I - "$W/hp6b.raw" <<'EOF2' && pass "virtual surround off: the centre at -3 dB in both channels, no delay" || fail "virtual surround off: not a plain downmix"
+import sys
+from array import array
+a = array('f'); a.frombytes(open(sys.argv[1], 'rb').read())
+L, R = a[0::2], a[1::2]
+pl = max(range(len(L)), key=lambda i: abs(L[i])); pr = max(range(len(R)), key=lambda i: abs(R[i]))
+ok = pl == pr == 48000 and abs(abs(L[pl]) - 0.8 * 0.7071) < 0.02 and abs(abs(R[pr]) - 0.8 * 0.7071) < 0.02
+print(pl, pr, L[pl], R[pr]); sys.exit(0 if ok else 1)
+EOF2
+}
 ff -f lavfi -i "aevalsrc=0|0|0:s=48000:d=1" -t 1 -c:a pcm_f32le "$W/brir3.wav"
 run "$W/hp_FL.flac" "$W/hp7.raw" --pcm --headphones 1 --brir "$W/brir3.wav" && {
     grep -q "^brir: .*3 channels" "$W/log.txt" && pass "a 3-channel file is refused as a BRIR set" || fail "bad BRIR: $(grep '^brir' "$W/log.txt")"
