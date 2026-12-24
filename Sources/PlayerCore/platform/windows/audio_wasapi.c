@@ -564,7 +564,8 @@ PCAudioDevice *pcad_open(const char *uid, PCStreamType type, PCDeviceFormat *fmt
             w.Format.nSamplesPerSec = want_rate ? (DWORD)want_rate : mix->nSamplesPerSec;
             w.Format.wBitsPerSample = 32;
             w.Format.nBlockAlign = (WORD)(mix->nChannels * 4);
-            w.Format.nAvgBytesPerSec = mix->nSamplesPerSec * w.Format.nBlockAlign;
+            w.Format.nAvgBytesPerSec = w.Format.nSamplesPerSec * w.Format.nBlockAlign;   // (was the mix's rate: E_INVALIDARG
+                                                                                         //  whenever a rate was asked for)
             w.Format.cbSize = sizeof(WAVEFORMATEXTENSIBLE) - sizeof(WAVEFORMATEX);
             w.Samples.wValidBitsPerSample = 32;
             w.dwChannelMask = mix_mask;

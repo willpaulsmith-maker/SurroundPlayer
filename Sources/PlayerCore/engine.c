@@ -894,7 +894,7 @@ static void hp_update(PCPlayer *p) {
 // Headphones: n frames of speaker channels -> binaural, laid into the device's channels and written. The stamps are
 // moved back by the virtualiser's delay, so the clock (and the picture) follow what is heard.
 static int hp_write(PCPlayer *p, const float *in, int n, int serial) {
-    const int nch = p->out_layout.nb_channels, dch = p->dev_ch < 2 ? 2 : p->dev_ch;
+    const int nch = p->out_layout.nb_channels, dch = p->dev_ch < 1 ? 2 : p->dev_ch;   // 1: a mono headset
     uint64_t mask = p->out_layout.order == AV_CHANNEL_ORDER_NATIVE ? p->out_layout.u.mask : 0;
     hp_update(p);
     for (int off = 0; off < n;) {
@@ -912,7 +912,8 @@ static int hp_write(PCPlayer *p, const float *in, int n, int serial) {
         if (dch != 2) {   // a device set up with more speakers: the binaural pair in front left / right, the rest silent
             int dc = dch > 8 ? 8 : dch;
             memset(p->hp_dev, 0, sizeof(float) * dc * chunk);
-            for (int i = 0; i < chunk; i++) { p->hp_dev[dc * i] = p->hp_out[2 * i]; p->hp_dev[dc * i + 1] = p->hp_out[2 * i + 1]; }
+            if (dc == 1) for (int i = 0; i < chunk; i++) p->hp_dev[i] = 0.5f * (p->hp_out[2 * i] + p->hp_out[2 * i + 1]);
+            else for (int i = 0; i < chunk; i++) { p->hp_dev[dc * i] = p->hp_out[2 * i]; p->hp_dev[dc * i + 1] = p->hp_out[2 * i + 1]; }
             w = p->hp_dev;
         }
         double pts = p->next_pts - (double)hp_latency(p->hp) / p->out_rate;

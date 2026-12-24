@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.1] — 2026-12-24
+
+### Fixed
+- Headphones and Virtual surround speakers on a one-channel device now get a mono mix instead of garbled sound.
+- Shared-mode output with a requested sample rate gave Windows an inconsistent format (the same fix as Surround Bridge
+  1.7.3; the player itself doesn't ask for a rate, so it wasn't affected).
+
 ## [1.13.0] — 2026-12-24
 
 ### Added
