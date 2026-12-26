@@ -436,6 +436,14 @@ scripts/regress.sh         behavioural output tests (codec/layout, burst spacing
   0% = the headphone dump bit for bit, centre untouched, peaks <= -1 dBFS). App: `SetSurroundOutput(5)` (headphones +
   `hpSpeakers`), `SpkSpan/SpkStrength/SpkRoomPct` (keys `spkSpan` 60, `spkStrength` 80, `spkRoomPct` 20),
   `SpanFromDistances`, Settings ▸ Virtual Surround Speakers (`BuildSpeakers`), badge "VIRTUAL SPEAKERS". Not heard by ear.
+- **Movable Settings + AV sync test (1.14.0, 2026-12-26, Windows app only):** `ToolWindow.cs`: `ToolWindow.Create` (owned by
+  the main window via GWLP_HWNDPARENT, its theme/icon, Esc closes, placed at the player's right edge), `SettingsWindow.Open`
+  hosts `SettingsDialog`'s ScrollViewer (the ContentDialog object is kept alive but never shown; `OwnerWindow`,
+  `NotifyShown/NotifyHidden` replace its Opened/Closed; `--settings-snapshot` still uses it as before). `SyncTestWindow.cs` +
+  `PlayerModel.SyncTest.cs`: writes %TEMP%\SurroundPlayer\av-sync-test.wav (120 s, 48 kHz stereo, 40 ms 1 kHz beep at -6 dBFS at
+  x.5 s), plays it as a non-playlist Track (no gapless next; `TrackFinished` loops it), and on CompositionTarget.Rendering
+  draws a sweeping dot + 70 ms flash from `pc_player_position - AvOffsetMs` (the video clock); the slider sets `AvOffsetMs`
+  live; closing replays the previous track at its position (paused if it was). Not run on a PC yet (CI compiles it).
 - **Audio tracks:** `PCConfig.audio_track`. Both apps: labelled track menu in the
   controls bar (shown when a file has >1 track) and the A key cycles. pcdump has `--track N`.
 - **Subtitles (engine, 2026-11-19):** `pc_subtitle.c` (portable). Tracks = subtitle streams

@@ -49,13 +49,20 @@ public sealed class SettingsDialog : ContentDialog
     private static readonly int[] Crossovers = { 60, 80, 100, 120, 150, 200, 250 };
     private static readonly int[] Highcuts = { 0, 4000, 6000, 7000, 8000, 10000, 12000, 16000 };
 
-    private readonly IntPtr _owner;   // the main window (for the BRIR file dialog)
+    private IntPtr _owner;   // the window that holds the settings (for the file dialogs)
+    /// Shown in its own window (1.14.0, movable) rather than as a dialog: SettingsWindow takes Content and calls these.
+    public IntPtr OwnerWindow { get => _owner; set => _owner = value; }
+    private event Action? HostShown, HostHidden;
+    public void NotifyShown() => HostShown?.Invoke();
+    public void NotifyHidden() => HostHidden?.Invoke();
 
-    public SettingsDialog(PlayerModel model, XamlRoot root, IntPtr owner = default)
+    public SettingsDialog(PlayerModel model, XamlRoot? root, IntPtr owner = default)
     {
         _m = model;
-        XamlRoot = root;
+        if (root != null) XamlRoot = root;
         _owner = owner;
+        Opened += (_, _) => NotifyShown();
+        Closed += (_, _) => NotifyHidden();
         Title = "Settings";
         CloseButtonText = "Done";
         DefaultButton = ContentDialogButton.Close;
@@ -122,6 +129,18 @@ public sealed class SettingsDialog : ContentDialog
         lat.Children.Add(_latencyText);
         panel.Children.Add(lat);
         panel.Children.Add(Note("If sound arrives after the picture (the amp's decoding delay), raise this to delay the video by the same amount."));
+        var syncTest = new Button { Content = "Test sync with a flash and a beep…" };
+        syncTest.Click += (_, _) => SyncTestWindow.Open(_m, () =>
+        {
+            bool was = _loading;
+            _loading = true;
+            _latency.Value = _m.AvOffsetMs;
+            _latencyText.Text = $"{(int)_m.AvOffsetMs} ms";
+            _loading = was;
+        });
+        panel.Children.Add(syncTest);
+        panel.Children.Add(Note("Like the Fire TV's AV Sync Tuning: a dot sweeps across and flashes as a beep plays through your amp. Adjust " +
+                                "until the flash and the beep happen together, and that's the Audio latency for films. Turn the volume down first."));
         var v = typeof(SettingsDialog).Assembly.GetName().Version;
         var about = Note($"Surround Player {v?.ToString(3)}");
         about.Margin = new Thickness(0, 12, 0, 0);
@@ -515,9 +534,9 @@ public sealed class SettingsDialog : ContentDialog
         // while the dialog is open: what the vocal effect is doing, and upmix locked while a 5.1 track plays
         var now = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         now.Tick += (_, _) => ShowNow();
-        Opened += (_, _) => now.Start();
-        Closed += (_, _) => now.Stop();
-        Closed += (_, _) => _m.VolumeChanged -= ShowFollow;
+        HostShown += () => now.Start();
+        HostHidden += () => now.Stop();
+        HostHidden += () => _m.VolumeChanged -= ShowFollow;
         AddLoudSlider("Reference level", 10, 120, 1, () => _m.LoudRefDb, v => _m.LoudRefDb = v, v => $"{v:0} dB SPL");
         AddLoudSlider("Strength", 0, 100, 5, () => _m.LoudStrengthPct, v => _m.LoudStrengthPct = v, v => $"{v:0} %");
         AddLoudSlider("Max boost / cut", 3, 30, 1, () => _m.LoudLimitDb, v => _m.LoudLimitDb = v, v => $"{v:0} dB");

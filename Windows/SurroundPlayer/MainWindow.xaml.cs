@@ -107,8 +107,11 @@ public sealed partial class MainWindow : Window
         Model.VisDebug = () => _vis?.DebugStatus ?? "vis unavailable";
 
         Root.DragLeave += (_, _) => DropHighlight.Visibility = Visibility.Collapsed;
+        ToolWindow.Main = this;
         Closed += (_, _) =>
         {
+            SyncTestWindow.CloseIfOpen();
+            SettingsWindow.CloseIfOpen();
             SaveWindowSize();
             ShowCursor();
             StopVisRendering();
@@ -528,11 +531,14 @@ public sealed partial class MainWindow : Window
                       playFirst: Model.Current == null || !Model.IsPlaying);
     }
 
-    private async void Settings_Click(object sender, RoutedEventArgs e)
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        await new SettingsDialog(Model, Root.XamlRoot, WinRT.Interop.WindowNative.GetWindowHandle(this)).ShowAsync();
-        SizeArtwork();   // the album art size may have changed
-        FocusPlayer();
+        // its own window since 1.14.0, so it can be moved off the picture
+        SettingsWindow.Open(Model, () =>
+        {
+            SizeArtwork();   // the album art size may have changed
+            FocusPlayer();
+        });
     }
 
     /// The search box is the only control that keeps keyboard focus, and while it has it, Space

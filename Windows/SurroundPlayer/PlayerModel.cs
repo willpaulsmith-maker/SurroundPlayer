@@ -866,7 +866,9 @@ public sealed partial class PlayerModel : Observable
 
     private void TrackFinished(int generation)
     {
-        if (generation == Volatile.Read(ref _generation)) Next();
+        if (generation != Volatile.Read(ref _generation)) return;
+        if (SyncTestLoop()) return;   // the AV sync test plays on until its window closes
+        Next();
     }
 
     // Reading the file kept failing (the engine already retried for a few seconds): reopen it at

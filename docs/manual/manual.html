@@ -458,7 +458,8 @@
 <section class="chapter">
   <h2><span class="n">7</span>Settings</h2>
   <p>Open Settings with the gear button or <kbd>Ctrl</kbd>+<kbd>,</kbd> (<kbd>⌘</kbd>+<kbd>,</kbd> on a Mac).
-    Changes take effect straight away, even while something is playing. Click <b>Done</b> to close the dialog.</p>
+    Changes take effect straight away, even while something is playing. Settings opens in a window of its own (1.14.0), so you can move it aside to watch the picture while you
+    change things; click <b>Done</b> or press <kbd>Esc</kbd> to close it.</p>
 
   <div class="cols">
     <figure><img src="images/settings-device.png" alt="Settings: device and surround">
@@ -632,7 +633,13 @@
       or visualiser. 1× is the usual size; it never grows past what fits in the window. The change shows straight away. The setting is remembered.</li>
     <li><b>Audio latency</b> (−500 to +1000 ms): if sound arrives after the picture, raise this to delay the video by the same amount.
       Values between about 50 and 150 ms are typical for an amp decoding Dolby Digital.</li>
-    <li>The version you are running is shown at the bottom of the dialog.</li>
+    <li><b>Test sync with a flash and a beep…</b> (1.14.0): an AV sync test like the Fire TV's AV Sync Tuning. A window opens
+      with a dot that sweeps across once a second; as it reaches the middle mark, the circle flashes and a short beep plays
+      through your amp, over the same Audio Device and Surround output (Dolby Digital, upmix, headphones…) as everything else.
+      If you hear the beep <i>after</i> the flash, move the slider right (or press <b>+10 ms</b>); if you hear it <i>before</i>,
+      move it left. When the flash and the beep happen together, that is your Audio latency, and it's saved as you go. Turn the
+      volume down first. Whatever was playing carries on where it was when you click <b>Done</b>.</li>
+    <li>The version you are running is shown at the bottom of the window.</li>
   </ul>
 </section>
 
@@ -715,7 +722,8 @@
     everything is sent as Dolby Digital and the amp never has to switch.</p>
 
   <h3>Voices are out of sync with lips</h3>
-  <p>Raise <b>Audio latency</b> in Settings until they match, typically 50–150 ms when an amp decodes Dolby Digital.</p>
+  <p>Raise <b>Audio latency</b> in Settings until they match, typically 50–150 ms when an amp decodes Dolby Digital. The
+    quickest way is <b>Settings → Sync → Test sync with a flash and a beep…</b>: adjust until the flash and the beep come together.</p>
 
   <h3>The sound disappears when the TV switches input</h3>
   <p>The player notices when the device goes away and reopens it when it comes back, at the same position. If it doesn't,

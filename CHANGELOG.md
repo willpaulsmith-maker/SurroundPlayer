@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.14.0] — 2026-12-26
+
+### Added
+- **AV sync test** (Windows): Settings ▸ Sync ▸ *Test sync with a flash and a beep…*, like the Fire TV's AV Sync Tuning.
+  A dot sweeps across and a circle flashes once a second while a beep plays through the real output (same device and
+  Surround output as everything else); slide Audio latency (or ±10 ms) until the flash and the beep coincide. What was
+  playing resumes where it was afterwards.
+
+### Changed
+- **Settings is a window of its own** (Windows) and can be moved aside while something plays; Done or Esc closes it.
+
 ## [1.13.1] — 2026-12-24
 
 ### Fixed
